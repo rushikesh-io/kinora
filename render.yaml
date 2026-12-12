@@ -1,0 +1,53 @@
+# Render Blueprint: creates the API as a free web service.
+# Render dashboard -> New -> Blueprint -> pick this repository.
+# Values marked `sync: false` are asked for once when the Blueprint is created.
+services:
+  - type: web
+    name: kinora-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: JWT_SECRET
+        generateValue: true
+      # MongoDB Atlas connection string
+      - key: MONGO_URI
+        sync: false
+      # The Netlify URL, e.g. https://kinora-demo.netlify.app (comma-separate several)
+      - key: CLIENT_URL
+        sync: false
+      # Optional: leave empty for demo payments / console emails
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM_NAME
+        value: Kinora
+      - key: EMAIL_FROM_ADDRESS
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

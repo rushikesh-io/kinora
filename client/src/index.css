@@ -1,0 +1,178 @@
+@import 'tailwindcss';
+
+/* ==========================================================================
+   Kinora "Studio" design system: tokens
+   Ink (deep forest) carries text and primary actions. Coral is the single
+   energy accent: progress, highlights, celebration. Sage is the calm
+   supporting tone. Cream is the canvas. Never use coral for body text.
+   Docs: /DESIGN.md · live reference: /design-system
+   ========================================================================== */
+@theme {
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+
+  /* Ink: text, primary actions, dark sections */
+  --color-ink: #183024;
+  --color-ink-700: #2e4a3c;
+  --color-ink-500: #4f6b5d;
+
+  /* Coral: the one accent */
+  --color-coral-50: #fef4f0;
+  --color-coral-100: #fde4da;
+  --color-coral-200: #fbc6b5;
+  --color-coral-300: #f79c80;
+  --color-coral-400: #f26a4b;
+  --color-coral-500: #e4532f;
+  --color-coral-600: #c2401f;
+  --color-coral-700: #9a321a;
+
+  /* Sage: calm supporting surfaces */
+  --color-sage-50: #f3f6ef;
+  --color-sage-100: #e6edde;
+  --color-sage-200: #cfdcc0;
+  --color-sage-300: #b9c9a8;
+  --color-sage-700: #4a6344;
+
+  /* Surfaces & lines */
+  --color-canvas: #fbf6ee;
+  --color-surface: #ffffff;
+  --color-line: #ede5d8;
+  --color-line-strong: #ddd2c1;
+  --color-muted: #6e6a63;
+
+  /* Radius */
+  --radius-card: 1.25rem;
+  --radius-control: 0.75rem;
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px rgb(24 48 36 / 0.05);
+  --shadow-raised: 0 18px 40px -18px rgb(24 48 36 / 0.28);
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 0.5s var(--ease-out-soft) both;
+  --animate-fade: fade 0.4s ease-out both;
+  --animate-pop: pop 0.55s var(--ease-out-soft) both;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop {
+    0% { opacity: 0; transform: scale(0.6); }
+    60% { opacity: 1; transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    letter-spacing: -0.02em;
+  }
+  h3 {
+    @apply tracking-tight;
+  }
+  ::selection {
+    @apply bg-coral-200 text-ink;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ink;
+  }
+  img {
+    @apply select-none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* ---------- Buttons (pill shaped) ---------- */
+@utility btn {
+  @apply inline-flex min-h-11 cursor-pointer select-none items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition duration-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100;
+}
+@utility btn-primary {
+  @apply btn bg-ink text-white hover:bg-ink-700;
+}
+@utility btn-accent {
+  @apply btn bg-coral-400 text-ink hover:bg-coral-300;
+}
+@utility btn-secondary {
+  @apply btn border border-line-strong bg-surface text-ink hover:border-ink-500 hover:bg-canvas;
+}
+@utility btn-danger {
+  @apply btn border border-red-200 bg-surface text-red-700 hover:bg-red-50;
+}
+@utility btn-ghost {
+  @apply btn text-ink-700 hover:bg-ink/5;
+}
+@utility btn-lg {
+  @apply min-h-12 px-7 text-base;
+}
+
+/* ---------- Form controls ---------- */
+@utility input {
+  @apply min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong bg-surface px-3.5 py-2 text-sm text-ink outline-none transition placeholder:text-muted focus:border-ink focus:ring-4 focus:ring-coral-100 disabled:bg-canvas disabled:text-muted;
+}
+@utility label {
+  @apply mb-1.5 block text-sm font-semibold text-ink-700;
+}
+
+/* ---------- Containers ---------- */
+@utility card {
+  @apply rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)];
+}
+@utility card-hover {
+  @apply transition duration-300 ease-[var(--ease-out-soft)] hover:-translate-y-1 hover:border-line-strong hover:shadow-[var(--shadow-raised)];
+}
+
+/* ---------- Chips ---------- */
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+}
+/* Selectable filter chip: 40px+ tall to meet touch-target guidance */
+@utility chip-toggle {
+  @apply inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 text-sm font-medium text-ink-700 transition hover:border-ink-500 active:scale-[0.97];
+}
+@utility chip-toggle-on {
+  @apply chip-toggle border-ink bg-ink text-white hover:border-ink;
+}
+
+/* ---------- Typography helpers ---------- */
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+@utility eyebrow {
+  @apply text-xs font-bold uppercase tracking-[0.14em] text-coral-600;
+}
+
+/* ---------- Misc ---------- */
+@utility skeleton {
+  @apply animate-pulse rounded-xl bg-line;
+}
+/* Staggered entrance for lists: set --i on each child */
+@utility stagger {
+  & > * {
+    animation: var(--animate-rise);
+    animation-delay: calc(min(var(--i, 0), 8) * 45ms);
+  }
+}

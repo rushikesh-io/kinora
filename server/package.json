@@ -1,0 +1,34 @@
+{
+  "name": "kinora-server",
+  "version": "1.0.0",
+  "description": "REST API for the personalized fitness class booking platform",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/utils/seed.js",
+    "test:e2e": "node scripts/e2e.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.5.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.13.4",
+    "morgan": "^1.10.0",
+    "multer": "^2.0.0",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.6"
+  },
+  "devDependencies": {
+    "mongodb-memory-server-core": "^10.4.3"
+  }
+}

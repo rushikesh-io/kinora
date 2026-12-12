@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.local
+dist/
+server/uploads/*
+!server/uploads/.gitkeep
+*.log
+.claude/
+.DS_Store
+
+# Private interview notes
+INTERVIEW_GUIDE.md
+
+# Confidential assignment brief: never commit
+*.pdf

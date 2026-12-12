@@ -1,0 +1,169 @@
+import Booking from '../models/Booking.js';
+import FitnessClass from '../models/FitnessClass.js';
+import HttpError from '../utils/httpError.js';
+import { PAYMENT_HOLD_MINUTES } from '../config/constants.js';
+import {
+  reserveSeat,
+  releaseSeat,
+  cancelBooking,
+  confirmBooking,
+  findActiveBooking,
+  isBeforeCutoff,
+  ACTIVE_STATUSES,
+} from '../services/bookingService.js';
+import { notifyUser } from '../services/notify.js';
+import { templates } from '../services/emailTemplates.js';
+
+const CLASS_POPULATE = {
+  path: 'fitnessClass',
+  populate: [
+    { path: 'trainer', select: 'name avatar' },
+    { path: 'trainerProfile', select: 'ratingAvg' },
+  ],
+};
+
+/** POST /api/bookings  body: { classId } */
+export async function createBooking(req, res) {
+  const { classId } = req.body;
+  if (!classId) throw new HttpError(400, 'classId is required');
+  if (req.user.role !== 'user') throw new HttpError(403, 'Trainer accounts cannot book classes. Use a member account.');
+
+  const existing = await findActiveBooking(req.user._id, classId);
+  if (existing) {
+    if (existing.status === 'pending_payment') return res.json({ booking: existing, resumed: true });
+    throw new HttpError(409, 'You have already booked this class');
+  }
+
+  const cls = await reserveSeat(classId);
+  if (!cls) {
+    const exists = await FitnessClass.exists({ _id: classId });
+    throw new HttpError(exists ? 409 : 404, exists ? 'This class is full, has started, or was cancelled' : 'Class not found');
+  }
+
+  let booking;
+  try {
+    booking = await Booking.create({
+      user: req.user._id,
+      trainer: cls.trainer,
+      fitnessClass: cls._id,
+      amount: cls.price,
+      status: 'pending_payment',
+      holdExpiresAt: new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60000),
+    });
+  } catch (err) {
+    await releaseSeat(cls._id);
+    throw err;
+  }
+
+  if (cls.price === 0) await confirmBooking(booking);
+  res.status(201).json({ booking });
+}
+
+function scopeFilter(bookings, scope) {
+  const now = Date.now();
+  if (scope === 'upcoming') {
+    return bookings.filter((b) => ACTIVE_STATUSES.includes(b.status) && new Date(b.fitnessClass.startTime).getTime() > now);
+  }
+  if (scope === 'past') {
+    return bookings.filter((b) => !ACTIVE_STATUSES.includes(b.status) || new Date(b.fitnessClass.startTime).getTime() <= now);
+  }
+  return bookings;
+}
+
+/** GET /api/bookings/me?scope=upcoming|past|all */
+export async function myBookings(req, res) {
+  const scope = req.query.scope || 'all';
+  const bookings = (await Booking.find({ user: req.user._id }).populate(CLASS_POPULATE)).filter((b) => b.fitnessClass);
+  const filtered = scopeFilter(bookings, scope).sort((a, b) => {
+    const diff = new Date(a.fitnessClass.startTime) - new Date(b.fitnessClass.startTime);
+    return scope === 'upcoming' ? diff : -diff;
+  });
+  res.json({ bookings: filtered });
+}
+
+/** GET /api/bookings/trainer?scope=upcoming|past|all (trainer) */
+export async function trainerBookings(req, res) {
+  const scope = req.query.scope || 'upcoming';
+  const bookings = (
+    await Booking.find({ trainer: req.user._id, status: { $ne: 'pending_payment' } })
+      .populate('user', 'name email phone avatar')
+      .populate('fitnessClass')
+  ).filter((b) => b.fitnessClass);
+  const filtered = scopeFilter(bookings, scope).sort((a, b) => {
+    const diff = new Date(a.fitnessClass.startTime) - new Date(b.fitnessClass.startTime);
+    return scope === 'upcoming' ? diff : -diff;
+  });
+  res.json({ bookings: filtered });
+}
+
+async function loadOwnBooking(req) {
+  const booking = await Booking.findById(req.params.id).populate(CLASS_POPULATE).populate('payment');
+  if (!booking) throw new HttpError(404, 'Booking not found');
+  const isOwner = String(booking.user) === String(req.user._id);
+  const isTrainer = String(booking.trainer) === String(req.user._id);
+  if (!isOwner && !isTrainer) throw new HttpError(403, 'This is not your booking');
+  return { booking, isOwner };
+}
+
+/** GET /api/bookings/:id */
+export async function getBooking(req, res) {
+  const { booking } = await loadOwnBooking(req);
+  res.json({ booking });
+}
+
+/** PATCH /api/bookings/:id/cancel */
+export async function cancelMyBooking(req, res) {
+  const { booking, isOwner } = await loadOwnBooking(req);
+  if (!isOwner) throw new HttpError(403, 'Only the member can cancel this booking');
+  if (!ACTIVE_STATUSES.includes(booking.status)) throw new HttpError(400, 'This booking is not active');
+  if (new Date(booking.fitnessClass.startTime) <= new Date()) throw new HttpError(400, 'The class has already started');
+
+  await cancelBooking(booking, { reason: req.body?.reason || 'Cancelled by user' });
+  res.json({ booking });
+}
+
+/** PATCH /api/bookings/:id/reschedule  body: { newClassId } */
+export async function rescheduleBooking(req, res) {
+  const { booking, isOwner } = await loadOwnBooking(req);
+  const { newClassId } = req.body;
+  if (!isOwner) throw new HttpError(403, 'Only the member can reschedule this booking');
+  if (booking.status !== 'confirmed') throw new HttpError(400, 'Only confirmed bookings can be rescheduled');
+  if (!isBeforeCutoff(booking.fitnessClass)) throw new HttpError(400, 'Bookings can only be rescheduled at least 2 hours before class');
+  if (!newClassId || String(newClassId) === String(booking.fitnessClass._id)) throw new HttpError(400, 'Choose a different class');
+
+  const target = await FitnessClass.findById(newClassId);
+  if (!target) throw new HttpError(404, 'New class not found');
+  if (String(target.trainer) !== String(booking.trainer)) throw new HttpError(400, 'You can only reschedule to a class with the same trainer');
+  if (target.price > booking.amount) throw new HttpError(400, 'The new class costs more than you paid. Cancel and book it instead.');
+  if (await findActiveBooking(req.user._id, target._id)) throw new HttpError(409, 'You already have a booking for that class');
+
+  const reserved = await reserveSeat(target._id);
+  if (!reserved) throw new HttpError(409, 'That class is full or no longer available');
+
+  const fromClass = booking.fitnessClass;
+  await releaseSeat(fromClass._id);
+  booking.rescheduleHistory.push({ from: fromClass._id, to: target._id });
+  booking.fitnessClass = target._id;
+  booking.reminderSent = false;
+  await booking.save();
+
+  notifyUser(req.user, templates.bookingRescheduled(req.user, fromClass, reserved));
+  await booking.populate(CLASS_POPULATE);
+  res.json({ booking });
+}
+
+/** GET /api/bookings/:id/reschedule-options — same-trainer future classes the booking can move to */
+export async function rescheduleOptions(req, res) {
+  const { booking } = await loadOwnBooking(req);
+  const classes = await FitnessClass.find({
+    trainer: booking.trainer,
+    status: 'scheduled',
+    startTime: { $gt: new Date() },
+    _id: { $ne: booking.fitnessClass._id },
+    price: { $lte: booking.amount },
+    $expr: { $lt: ['$bookedCount', '$capacity'] },
+  })
+    .sort({ startTime: 1 })
+    .limit(30);
+  res.json({ classes });
+}
