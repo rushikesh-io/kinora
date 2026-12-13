@@ -17,6 +17,8 @@ A full audit (code, GitHub, Netlify, Render, MongoDB, testing, security), done r
 - **BUG-008** The new `check:data` script used the status name `pending` instead of `pending_payment`. (`ac68b86`)
 - Deploy config comments: replaced an example backend address that belongs to someone else's service with a placeholder (`netlify.toml`, `render.yaml`).
 
+- **BUG-004** On phones, the "Powered by Netlify" badge (always shown on Netlify's free plan) covered the Book button, the filter sheet button and pop-up buttons. They now keep a 4.5rem gap at the bottom, so the badge sits under them. (`fb4fc3b`)
+
 ### Added
 - `npm run test:live` (`server/scripts/live-check.mjs`): 57 API checks that only read data or send requests that must be rejected, so it is safe to run on production. (`db388e7`)
 - `npm run check:data` (`server/scripts/check-data.mjs`): read-only database checks (duplicate emails, broken references, seat counters, overbooking, ratings, classes per time slot). (`db388e7`)
@@ -32,7 +34,7 @@ A full audit (code, GitHub, Netlify, Render, MongoDB, testing, security), done r
 
 ### Not changed (waiting for the owner)
 - Brevo (emails), Razorpay test keys (payments) and Cloudinary (uploads) on Render: BUG-001, BUG-002, BUG-003.
-- Netlify badge setting (BUG-004), server region (BUG-010), database user role (BUG-011).
+- Server region (BUG-010), database user role (BUG-011).
 
 ## [1.0.0] – 12 December 2026: first public version
 

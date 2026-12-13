@@ -79,7 +79,7 @@ The repository contains [`netlify.toml`](netlify.toml): base folder `client`, bu
    `VITE_API_URL` = `https://<service>.onrender.com` (**without** `/api`; the app adds it).
 3. Deploy (or **Deploys → Trigger deploy**). Vite bakes `VITE_API_URL` into the files at build time, so **redeploy after changing it**.
 4. Go back to Render and set `CLIENT_URL` to the Netlify URL, otherwise the browser's CORS check blocks the API.
-5. Recommended: **Project configuration → General → "Powered by Netlify badge" → off**. On phones the badge covers the sticky "Book" button (BUG-004).
+5. On the free plan Netlify always shows a "Powered by Netlify" badge in the bottom-right corner; the badge setting has no effect there. The app leaves room for it on phones (`--badge-clearance` in `client/src/index.css`, BUG-004). If you add a new button fixed to the bottom of the screen, give it that bottom padding too.
 
 ## 5. Check the deployment
 1. `https://<backend>/api/health` → `{"ok":true,...}`

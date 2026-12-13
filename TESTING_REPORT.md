@@ -18,7 +18,7 @@ Rushikesh – Online Personalized Fitness Class Booking Platform (Kinora)
 | Lint (ESLint 9, React hooks rules) | Server + client source | Clean (one message about an unused disable comment, no errors) |
 | Dependency audit, production packages (`npm audit --omit=dev`) | Server, client | **0 vulnerabilities** |
 | Dependency audit, including dev tools | Server | 2 critical in a **dev-only** package (see BUG-009) |
-| Browser checks of the live site | Netlify site, phone and tablet sizes | Passed, except the Netlify badge covering the mobile Book button (BUG-004) |
+| Browser checks of the live site | Netlify site, phone and tablet sizes | Passed after fixing BUG-004 (Netlify badge covered the mobile Book button) |
 
 ## 2. How the tests were run
 
@@ -126,7 +126,7 @@ Done in the desktop app's built-in browser at https://kinora-fitness.netlify.app
 | Console errors while browsing | 0 |
 | Horizontal scrolling at 375 px (phone) | None on 10 pages (home, classes, class detail, trainers, trainer detail, login, register, dashboard, bookings, profile) |
 | Horizontal scrolling at 768 px (tablet) | None on 6 pages |
-| Mobile class detail page | **Failed:** the "Powered by Netlify" badge covers the sticky "Book" button (BUG-004) |
+| Mobile class detail page | **Failed at first:** the "Powered by Netlify" badge covered the sticky "Book" button (BUG-004). **Retest after fix `fb4fc3b`:** button ends at 740 px, badge starts at 751 px, no overlap ✅; filter sheet button also clear ✅ |
 
 ## 7. Mistakes in my own test scripts (corrected)
 

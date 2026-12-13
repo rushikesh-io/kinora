@@ -73,13 +73,13 @@ Known gaps:
 | BUG-006 / BUG-007 | Seed data: afternoon availability and classes; demo bookings now increase seat counters | `de1126b` |
 | — | Added `test:live` (safe production checks) and `check:data` (read-only data checks) | `db388e7` |
 | BUG-008 | `check:data` counts the real `pending_payment` status | `ac68b86` |
+| BUG-004 | Mobile bottom buttons keep clear of the Netlify badge (`--badge-clearance`) | `fb4fc3b` |
 
 ## 10. Recommendations, in priority order
 1. Add Brevo and Razorpay test keys on Render (BUG-001, BUG-002), and Cloudinary (BUG-003).
-2. Switch off the Netlify badge (BUG-004).
-3. Limit the database user to the `kinora` database (BUG-011).
-4. Decide on the server region (BUG-010).
-5. Add a GitHub Actions workflow that runs `npm run test:e2e` on every push.
-6. Add unit tests for availability, refunds and recommendation scoring.
-7. Split `Classes.jsx` and `Dashboard.jsx` into smaller components; move `escapeRx` to `utils/`.
-8. Consider `httpOnly` cookies for the token, plus email verification and password reset.
+2. Limit the database user to the `kinora` database (BUG-011).
+3. Decide on the server region (BUG-010).
+4. Add a GitHub Actions workflow that runs `npm run test:e2e` on every push.
+5. Add unit tests for availability, refunds and recommendation scoring.
+6. Split `Classes.jsx` and `Dashboard.jsx` into smaller components; move `escapeRx` to `utils/`.
+7. Consider `httpOnly` cookies for the token, plus email verification and password reset.

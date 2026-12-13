@@ -11,7 +11,7 @@ Found during the project audit on 13 December 2026. Severity: **High** = a requi
 | BUG-001 | Emails are not sent in production | High | Open: needs the owner's Brevo account |
 | BUG-002 | Payments run in demo mode in production | High | Open: needs the owner's Razorpay test keys |
 | BUG-003 | Trainer uploads are lost when Render restarts | Medium | Open: needs the owner's Cloudinary account |
-| BUG-004 | Netlify badge covers the mobile "Book" button | Medium | Open: a dashboard setting for the owner to switch off |
+| BUG-004 | Netlify badge covers the mobile "Book" button | Medium | **Fixed and verified** |
 | BUG-005 | Mongoose deprecation warning on every booking | Low | **Fixed and verified** |
 | BUG-006 | "Afternoon" filter never shows any class | Low | **Fixed and verified** |
 | BUG-007 | 3 class seat counters one seat too low | Low | **Fixed and verified** |
@@ -66,13 +66,14 @@ Found during the project audit on 13 December 2026. Severity: **High** = a requi
 |---|---|
 | **File / component** | Netlify site setting (not in the code); `client/src/pages/ClassDetail.jsx` sticky booking bar |
 | **Severity** | Medium |
-| **Description** | On phones, the floating "Powered by Netlify" badge sits on top of the sticky "Log in to book" / "Book for ₹…" button. |
+| **Description** | On phones, the floating "Powered by Netlify" badge sat on top of the sticky "Log in to book" / "Book for ₹…" button. It also covered the "Show N classes" button in the phone filter sheet and the buttons at the bottom of pop-up sheets (e.g. Reschedule). |
 | **Steps to reproduce** | Open any class on https://kinora-fitness.netlify.app at 375 px width and scroll. |
 | **Expected** | The Book button is fully visible and tappable. |
 | **Actual** | The badge covers part of it. |
-| **Root cause** | Netlify adds the badge to sites on the free plan unless it is switched off in the site settings. My automated overlap check missed it (the badge lives outside the page's own elements); it was found on a screenshot. |
-| **Fix** | Netlify → kinora-fitness → Project configuration → General → "Powered by Netlify badge" → turn it off. The Netlify tools available to me can't change this setting, so the owner has to do it. |
-| **Retest** | Pending. |
+| **Root cause** | Netlify's free plan always adds the badge (a fixed frame in the bottom-right corner, about 61 px tall, on top of all page content). The "Powered by Netlify badge" setting was switched off, but it has no effect on the free plan: Netlify's own badge script says the badge is part of the free plan and can't be hidden. My first automated overlap check missed it (the badge is a separate frame); it was found on a screenshot. |
+| **Fix** | Move our buttons out of the badge's way instead of hiding the badge (hiding it would go against the free plan). A `--badge-clearance` spacing value (4.5rem) in `client/src/index.css` is used as bottom padding for the mobile booking bar (`ClassDetail.jsx`), the filter sheet footer (`Classes.jsx`) and the bottom-sheet dialog (`components/ui.jsx`). The badge now sits over empty space under the buttons. Desktop layouts are unchanged. |
+| **Implementation** | Commit `fb4fc3b` |
+| **Retest** | Live site at 375 × 812, with the real badge: the "Log in to book" button ends at 740 px and the visible badge starts at 751 px, no overlap ✅. Filter sheet "Show 120 classes" button ends at 740 px ✅. Locally, the Reschedule pop-up's buttons end at 740 px ✅. |
 
 ### BUG-005: Mongoose deprecation warning on every booking
 | | |
