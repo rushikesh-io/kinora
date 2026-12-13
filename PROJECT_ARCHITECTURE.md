@@ -47,7 +47,7 @@ Rushikesh – Online Personalized Fitness Class Booking Platform (Kinora)
 ```
 request → helmet / CORS / JSON parser / rate limit (auth routes)
         → routes/index.js          (URL → controller, plus auth middleware)
-        → middleware/auth.js       (protect: valid JWT; requireRole: member or trainer)
+        → middleware/auth.js       (protect: valid JWT; authorize: member or trainer)
         → controllers/*.js         (read input, check rules, call models/services, send JSON)
         → services/*.js            (shared business logic)
         → models/*.js              (Mongoose schemas → MongoDB)
@@ -59,7 +59,7 @@ errors → middleware/error.js       (one place that turns errors into JSON with
 | `src/server.js`, `src/app.js` | Starts the server; builds the Express app and its middleware |
 | `src/config/` | Constants (class types, goals, time slots, cut-off hours) and the database connection |
 | `src/routes/index.js` | All 39 endpoints in one file, so access rules can be seen at a glance |
-| `src/middleware/` | `auth.js` (JWT and roles), `error.js` (404 and error handler) |
+| `src/middleware/` | `auth.js` (`protect`: valid JWT; `authorize`: allowed roles), `error.js` (404 and error handler) |
 | `src/controllers/` | auth, classes, trainers, bookings, payments, reviews, users |
 | `src/services/` | `bookingService` (seat hold, cancel, refund), `recommendations`, `razorpay`, `notify` (email/SMS), `emailTemplates`, `media` (uploads), `progress` (weekly goal and streak) |
 | `src/jobs/scheduler.js` | Every 5 minutes: expire unpaid holds, complete finished classes, send 24-hour reminders |

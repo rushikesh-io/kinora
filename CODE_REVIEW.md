@@ -40,7 +40,7 @@ Reviewed on 13 December 2026 by the AI coding assistant (Claude) as part of the 
 | Login | Same message for wrong password and unknown email; `String()` around email blocks `{"$gt": ""}` injection | Live check ✅ |
 | Brute force | `express-rate-limit`: 100 requests per 15 min per IP on `/api/auth` | Code review |
 | Tokens | JWT signed with `JWT_SECRET`; the server refuses to start in production without it | Code review |
-| Roles and ownership | `protect` + `requireRole` middleware; each controller checks that the booking/class/review belongs to the caller | Live check: member → trainer route 403, other member's booking 403 ✅ |
+| Roles and ownership | `protect` + `authorize(role)` middleware; each controller checks that the booking/class/review belongs to the caller | Live check: member → trainer route 403, other member's booking 403 ✅ |
 | Mass assignment | Profile updates go through `pick()` with an allowlist, so `role` or `email` can't be changed | Code review |
 | Query injection | Express 5's simple query parser ignores `type[$ne]=x`; search text is regex-escaped | Live check ✅ |
 | Payments | Razorpay HMAC-SHA256 signature verified on the server; the client can't confirm a booking itself | Code review (no Razorpay keys to test with) |
