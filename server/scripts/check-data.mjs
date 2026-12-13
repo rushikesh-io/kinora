@@ -38,10 +38,10 @@ report('Bookings with a missing user', bookings.filter((b) => !userIds.has(Strin
 report('Bookings with a missing class', bookings.filter((b) => !classIds.has(String(b.fitnessClass))).length);
 
 // 3. Each class's seat counter equals the bookings that hold a seat
-//    (pending = seat on hold while paying, confirmed = paid, completed = attended)
+//    (pending_payment = seat on hold while paying, confirmed = paid, completed = attended)
 const seatsTaken = {};
 for (const b of bookings) {
-  if (['pending', 'confirmed', 'completed'].includes(b.status)) {
+  if (['pending_payment', 'confirmed', 'completed'].includes(b.status)) {
     const key = String(b.fitnessClass);
     seatsTaken[key] = (seatsTaken[key] || 0) + 1;
   }
