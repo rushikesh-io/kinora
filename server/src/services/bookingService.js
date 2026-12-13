@@ -17,7 +17,8 @@ export function reserveSeat(classId) {
       $expr: { $lt: ['$bookedCount', '$capacity'] },
     },
     { $inc: { bookedCount: 1 } },
-    { new: true }
+    // return the class as it is after the update (Mongoose 9 replaced `new: true` with this option)
+    { returnDocument: 'after' }
   );
 }
 
