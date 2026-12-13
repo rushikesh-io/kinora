@@ -32,8 +32,11 @@ A full audit (code, GitHub, Netlify, Render, MongoDB, testing, security), done r
 - 18 afternoon classes created through the normal trainer API (14–26 December 2026), so availability and overlap rules were applied.
 - During testing, one demo-payment booking ("Boxing Conditioning", ₹199) was made as the demo member. No real money was involved.
 
+### Decisions
+- **Emails and payments stay in demo mode** on the live site (owner decision, 13 December 2026). Brevo and Razorpay are not connected; both work in code and can be switched on by adding keys on Render (BUG-001, BUG-002).
+
 ### Not changed (waiting for the owner)
-- Brevo (emails), Razorpay test keys (payments) and Cloudinary (uploads) on Render: BUG-001, BUG-002, BUG-003.
+- Cloudinary for lasting uploads (BUG-003).
 - Server region (BUG-010), database user role (BUG-011).
 
 ## [1.0.0] – 12 December 2026: first public version

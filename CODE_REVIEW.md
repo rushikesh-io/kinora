@@ -76,7 +76,7 @@ Known gaps:
 | BUG-004 | Mobile bottom buttons keep clear of the Netlify badge (`--badge-clearance`) | `fb4fc3b` |
 
 ## 10. Recommendations, in priority order
-1. Add Brevo and Razorpay test keys on Render (BUG-001, BUG-002), and Cloudinary (BUG-003).
+1. Add Cloudinary on Render so uploads survive redeploys (BUG-003). Emails and payments stay in demo mode by the owner's choice (BUG-001, BUG-002).
 2. Limit the database user to the `kinora` database (BUG-011).
 3. Decide on the server region (BUG-010).
 4. Add a GitHub Actions workflow that runs `npm run test:e2e` on every push.

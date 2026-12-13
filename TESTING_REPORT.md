@@ -141,8 +141,8 @@ A third check ("unknown role is rejected") was removed: it re-used an existing e
 During the audit, one real booking was made on production to test the full booking flow: the demo member booked "Boxing Conditioning" (₹199) using **demo payment** (no money involved). It was left in place.
 
 ## 9. Not tested
-- **Real emails:** Brevo is not configured on Render, so the app only logs emails (BUG-001).
-- **Real Razorpay checkout:** no test keys on Render, so payments run in demo mode (BUG-002). The signature check is covered by code review only.
+- **Real emails:** the live site writes emails to the server log by the owner's choice (BUG-001); the log lines confirm each email is triggered.
+- **Real Razorpay checkout:** the live site runs payments in demo mode by the owner's choice (BUG-002). The demo flow is tested end to end; the Razorpay signature check is covered by code review only.
 - **Uploads surviving a redeploy:** Cloudinary is not configured (BUG-003).
 - **SMS (Twilio):** not configured.
 - **Load testing:** not done; the free hosting plans aren't suited to it.

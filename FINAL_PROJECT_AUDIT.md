@@ -17,7 +17,7 @@ Rushikesh – Online Personalized Fitness Class Booking Platform (Kinora)
 
 ## 2. Requirements checklist
 
-✅ done and tested · ⚠️ done in code, but not fully working in production yet · ❌ missing
+✅ done and tested · 🟦 built in code, running in **demo mode** on the live site by the owner's choice · ⚠️ works, with a known limitation · ❌ missing
 
 | Area | Requirement (in my own words) | Status | Evidence |
 |---|---|---|---|
@@ -28,26 +28,26 @@ Rushikesh – Online Personalized Fitness Class Booking Platform (Kinora)
 | | Photos, videos and an intro message | ⚠️ | Works (upload or YouTube link). Uploaded files are lost on Render redeploy until Cloudinary is set up (BUG-003) |
 | | Reviews and ratings on profiles | ✅ | Profile shows reviews, rating average and a 5-star breakdown |
 | **Booking management** | Reserve, view, reschedule and cancel bookings | ✅ | E2E book → pay → reschedule → cancel with refund |
-| | Email/SMS for confirmations, reminders and changes | ⚠️ | All emails are built and triggered (seen in Render logs), but **not delivered** until Brevo is set up (BUG-001) |
+| | Email/SMS for confirmations, reminders and changes | 🟦 | All emails are built and triggered at the right moments (seen in Render logs). Live site: written to the server log instead of sent, by choice (BUG-001) |
 | | Trainers manage bookings and see their schedule | ✅ | Trainer bookings, attendee lists, class list, cancel with refunds |
 | **Recommendations** | Suggestions from preferences, past bookings and goals | ✅ | Live check: 12 classes, each with reasons |
 | | Discover new classes and trainers | ✅ | Recommends trainers new to the member; "suggested trainers" list |
 | **Trainer feedback** | Rate and review a trainer after a completed class | ✅ | E2E: reviews only after attending, once per booking |
 | | Trainers respond to feedback | ✅ | E2E "Trainer responds to a review"; trainer review inbox |
-| **Payments** | Secure payment gateway | ⚠️ | Razorpay integrated with server-side signature check. Production runs in **demo mode** until test keys are added (BUG-002) |
-| | Smooth checkout and email payment confirmation | ⚠️ | Checkout works (demo); the receipt email waits on Brevo (BUG-001) |
+| **Payments** | Secure payment gateway | 🟦 | Razorpay integrated with server-side signature check and refunds. Live site: **demo mode** by choice, so no money is involved (BUG-002) |
+| | Smooth checkout and email payment confirmation | 🟦 | Checkout works in demo mode; the receipt email is logged (BUG-001) |
 | **User features** | Secure registration and login | ✅ | bcrypt, JWT, rate limit; live security checks |
 | | Manage profile, goals and preferences | ✅ | Profile page and welcome quiz; E2E saves preferences |
 | | Dashboard: upcoming classes, history, recommendations | ✅ | Live check "Dashboard" (slow: BUG-010) |
 | | Search and filter classes, view trainers, manage bookings | ✅ | Live check search/filters; My Bookings page |
 | **Tech stack** | MERN (MongoDB, Express, React, Node) | ✅ | Atlas, Express 5, React 19, Node |
 | | Tailwind CSS | ✅ | Tailwind v4 |
-| | Payment gateway integration | ⚠️ | See Payments |
+| | Payment gateway integration | 🟦 | See Payments |
 | **Submission** | Deployed on Netlify and Render | ✅ | §1 |
 | | All work pushed to GitHub | ✅ | `main` is up to date; Render and Netlify build from it |
 | | No company name in the code; assignment document not shared | ✅ | Repository scan; the PDF is git-ignored and was never committed or uploaded |
 
-**Summary:** every required feature is built and tested. Four items (emails, real payments, lasting uploads, and the payment email) need the owner's own Brevo, Razorpay and Cloudinary accounts added on Render. They need **no code changes**.
+**Summary:** every required feature is built and tested. By the owner's decision (13 December 2026), the live site runs **payments in demo mode** and **writes emails to the server log** instead of connecting Razorpay and Brevo accounts. Both are complete in code and can be switched on by adding keys on Render, with no code changes. Trainer uploads work but don't survive a redeploy without Cloudinary (BUG-003).
 
 ## 3. Platform audits
 
@@ -75,17 +75,17 @@ Full details: [BUG_REPORT.md](BUG_REPORT.md).
 | Status | Issues |
 |---|---|
 | Fixed and verified | BUG-004 Netlify badge covering mobile buttons, BUG-005 deprecation warning, BUG-006 no afternoon classes, BUG-007 seat counters, BUG-008 data-check status name |
-| Needs the owner's accounts (no code change) | BUG-001 emails (Brevo), BUG-002 payments (Razorpay test keys), BUG-003 uploads (Cloudinary) |
+| Demo mode by the owner's choice | BUG-001 emails, BUG-002 payments |
+| Optional, needs an account (no code change) | BUG-003 uploads (Cloudinary) |
 | Needs the owner's decision | BUG-010 server region, BUG-011 database user role |
 | Accepted risk | BUG-009 dev-only test tool advisory |
 
-## 6. What the owner should do next, in order
-1. **Brevo:** create a free account, verify a sender email, create an API key; add `BREVO_API_KEY` and `EMAIL_FROM_ADDRESS` on Render.
-2. **Razorpay:** switch to Test mode, generate keys; add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` on Render. Then test checkout with Razorpay's test card or UPI ID.
-3. **Cloudinary:** create a free account; add the three `CLOUDINARY_*` variables on Render.
-4. **Atlas:** change `kinora_app` to `readWrite` on `kinora` only.
-5. Decide whether to move the backend to Singapore.
-6. After each change, run `npm run test:live` with `API_URL` set to the backend (see [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)).
+## 6. Optional next steps
+Emails and payments stay in demo mode by choice. If that changes, add the Brevo and Razorpay test keys on Render (see BUG-001 and BUG-002). Otherwise:
+1. **Cloudinary:** create a free account; add the three `CLOUDINARY_*` variables on Render.
+2. **Atlas:** change `kinora_app` to `readWrite` on `kinora` only.
+3. Decide whether to move the backend to Singapore.
+4. After each change, run `npm run test:live` with `API_URL` set to the backend (see [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)).
 
 ## 7. Transparency record
 - The project was built and audited with an AI coding assistant (Claude, by Anthropic). The README and CHANGELOG say so, and AI-assisted commits are marked in git.

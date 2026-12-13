@@ -146,8 +146,7 @@ client/src/
 | [DESIGN.md](DESIGN.md) | UI design system |
 
 ## Known limitations
-- **Emails** are only written to the server log until a Brevo API key is added on Render.
-- **Payments** run in demo mode (no money involved) until Razorpay test keys are added on Render.
+- **Emails and payments run in demo mode on the live site, by choice.** Emails are written to the server log instead of being sent, and checkout confirms a booking without charging (no money involved). Both are fully built: adding a Brevo API key and Razorpay test keys on Render switches them on, with no code changes.
 - **Trainer uploads** are stored on Render's temporary disk unless Cloudinary is configured, so they disappear on redeploy. YouTube video links are not affected.
 - The free Render plan sleeps when idle, so the scheduled reminder job only runs while the service is awake.
 

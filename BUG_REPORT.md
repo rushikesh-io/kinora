@@ -2,14 +2,14 @@
 
 Rushikesh – Online Personalized Fitness Class Booking Platform (Kinora)
 
-Found during the project audit on 13 December 2026. Severity: **High** = a required feature doesn't work for real users; **Medium** = works, but with a visible problem or risk; **Low** = minor, or only affects data quality or developers.
+Found during the project audit on 13 December 2026. Severity: **High** = a required feature doesn't work for real users; **Medium** = works, but with a visible problem or risk; **Low** = minor, or only affects data quality or developers; **Info** = expected behaviour of a deliberate choice, not a defect.
 
 ## Overview
 
 | ID | Title | Severity | Status |
 |---|---|---|---|
-| BUG-001 | Emails are not sent in production | High | Open: needs the owner's Brevo account |
-| BUG-002 | Payments run in demo mode in production | High | Open: needs the owner's Razorpay test keys |
+| BUG-001 | Emails are logged, not sent, in production | Info | **Demo mode by choice** (owner decision) |
+| BUG-002 | Payments run in demo mode in production | Info | **Demo mode by choice** (owner decision) |
 | BUG-003 | Trainer uploads are lost when Render restarts | Medium | Open: needs the owner's Cloudinary account |
 | BUG-004 | Netlify badge covers the mobile "Book" button | Medium | **Fixed and verified** |
 | BUG-005 | Mongoose deprecation warning on every booking | Low | **Fixed and verified** |
@@ -22,31 +22,33 @@ Found during the project audit on 13 December 2026. Severity: **High** = a requi
 
 ---
 
-### BUG-001: Emails are not sent in production
+### BUG-001: Emails are logged, not sent, in production
 | | |
 |---|---|
 | **File / component** | `server/src/services/notify.js` (email sender); Render environment variables |
-| **Severity** | High |
+| **Severity** | Info (was High; now a deliberate choice) |
 | **Description** | Booking confirmations, payment receipts, cancellations and reminders never reach members. |
 | **Steps to reproduce** | 1. Book a class on the live site. 2. Check the inbox. 3. Check the Render logs. |
 | **Expected** | An email arrives. |
 | **Actual** | No email. Render logs show lines like `[email not configured] to=... subject="Booking confirmed: ..."`. |
 | **Root cause** | No `BREVO_API_KEY` / `EMAIL_FROM_ADDRESS` is set on Render. The code is designed to log the email instead of failing when no provider is configured. Render's free plan blocks SMTP ports, so Brevo's HTTP API is needed. |
-| **Fix** | No code change needed. The owner creates a free Brevo account, verifies a sender address, and adds `BREVO_API_KEY` and `EMAIL_FROM_ADDRESS` in Render → kinora-api → Environment. |
-| **Retest** | Not yet possible. |
+| **Decision** | Owner decision, 13 December 2026: the live site stays in this mode; no email provider will be connected for the submission. The email code is complete (templates for confirmation, payment receipt, cancellation, reschedule, class change and 24-hour reminder) and is triggered at the right moments, as the Render logs show. |
+| **To turn it on later** | No code change needed: create a free Brevo account, verify a sender address, and add `BREVO_API_KEY` and `EMAIL_FROM_ADDRESS` in Render → kinora-api → Environment. |
+| **Retest** | Not applicable while in demo mode. |
 
 ### BUG-002: Payments run in demo mode in production
 | | |
 |---|---|
 | **File / component** | `server/src/services/razorpay.js`, `paymentController.js`; Render environment variables |
-| **Severity** | High |
+| **Severity** | Info (was High; now a deliberate choice) |
 | **Description** | Checkout confirms bookings with one click instead of opening Razorpay. |
 | **Steps to reproduce** | Open https://kinora-api-rgxv.onrender.com/api/payments/config |
 | **Expected** | `"mode": "razorpay"` with a test key id. |
 | **Actual** | `{"mode":"demo","keyId":null,"currency":"INR"}` |
 | **Root cause** | `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are not set on Render. The app intentionally falls back to demo mode so it stays usable. |
-| **Fix** | No code change needed. The owner creates Razorpay **test-mode** keys and adds both variables on Render. |
-| **Retest** | Not yet possible. |
+| **Decision** | Owner decision, 13 December 2026: the live site stays in demo mode, so no payment account is needed and no money is involved. The Razorpay integration is complete in code: order creation, checkout, server-side HMAC-SHA256 signature check, refunds on cancellation. |
+| **To turn it on later** | No code change needed: create Razorpay **test-mode** keys and add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` on Render. |
+| **Retest** | Not applicable while in demo mode. |
 
 ### BUG-003: Trainer uploads are lost when Render restarts
 | | |
