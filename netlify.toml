@@ -1,6 +1,6 @@
 # Netlify: builds the React app from /client.
 # Set VITE_API_URL in Site settings -> Environment variables to the Render URL (no /api),
-# e.g. https://kinora-api.onrender.com
+# e.g. https://<your-service>.onrender.com (this project: https://kinora-api-rgxv.onrender.com)
 [build]
   base = "client"
   command = "npm ci && npm run build"

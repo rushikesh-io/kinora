@@ -25,7 +25,7 @@ services:
       # MongoDB Atlas connection string
       - key: MONGO_URI
         sync: false
-      # The Netlify URL, e.g. https://kinora-demo.netlify.app (comma-separate several)
+      # The Netlify URL, e.g. https://<your-site>.netlify.app (comma-separate several)
       - key: CLIENT_URL
         sync: false
       # Optional: leave empty for demo payments / console emails
