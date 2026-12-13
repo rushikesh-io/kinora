@@ -95,7 +95,7 @@ export function Modal({ open, onClose, title, children, wide = false }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-surface p-6 shadow-2xl sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}
+        className={`max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-surface p-6 pb-[var(--badge-clearance)] shadow-2xl sm:rounded-2xl sm:pb-6 ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line-strong sm:hidden" />

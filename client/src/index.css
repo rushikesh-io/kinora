@@ -70,6 +70,12 @@
 }
 
 @layer base {
+  :root {
+    /* Netlify's free plan always shows a "Powered by Netlify" badge in the bottom-right
+       corner (about 61px tall, above everything). Anything fixed to the bottom of the
+       screen on phones leaves this much room so the badge never covers a button. */
+    --badge-clearance: 4.5rem;
+  }
   html {
     -webkit-tap-highlight-color: transparent;
   }

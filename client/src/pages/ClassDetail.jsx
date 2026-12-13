@@ -89,7 +89,7 @@ export default function ClassDetail() {
   ];
 
   return (
-    <div className="pb-28 lg:pb-0">
+    <div className="pb-36 lg:pb-0">
       <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
         <Link to="/classes" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-muted hover:text-ink">
           <ChevronLeft className="h-4 w-4" /> All classes
@@ -197,9 +197,10 @@ export default function ClassDetail() {
         </aside>
       </div>
 
-      {/* Sticky action bar for phones: keeps the main action in thumb reach */}
+      {/* Sticky action bar for phones: keeps the main action in thumb reach.
+          The bottom padding keeps the button above the Netlify badge (see --badge-clearance). */}
       {action && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 pt-3 pb-[var(--badge-clearance)] backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-xl items-center gap-4">
             <div className="shrink-0">
               <p className="text-lg font-bold leading-none">{money(cls.price)}</p>

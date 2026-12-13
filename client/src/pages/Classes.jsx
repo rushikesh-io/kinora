@@ -288,7 +288,7 @@ export default function Classes() {
 
         {showFilters && (
           <div className="fixed inset-0 z-50 bg-ink/50 lg:hidden" onClick={() => setShowFilters(false)}>
-            <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-surface p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Filters">
+            <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-surface p-5 pb-0" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Filters">
               <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line-strong" />
               <div className="mb-5 flex items-center justify-between">
                 <h2 className="text-lg font-bold">Filters</h2>
@@ -297,9 +297,12 @@ export default function Classes() {
                 </button>
               </div>
               {filters}
-              <button className="btn-primary btn-lg sticky bottom-0 mt-6 w-full" onClick={() => setShowFilters(false)}>
-                Show {data.total} classes
-              </button>
+              {/* Solid footer; its bottom padding keeps the button above the Netlify badge */}
+              <div className="sticky bottom-0 -mx-5 mt-6 border-t border-line bg-surface px-5 pt-3 pb-[var(--badge-clearance)]">
+                <button className="btn-primary btn-lg w-full" onClick={() => setShowFilters(false)}>
+                  Show {data.total} classes
+                </button>
+              </div>
             </div>
           </div>
         )}
