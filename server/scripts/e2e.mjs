@@ -47,6 +47,9 @@ const byDur = await call('GET', '/classes?minDuration=45&maxDuration=60');
 check('Class scheduling', 'Filter by duration (45–60 min)', byDur.data?.classes?.every((c) => c.duration >= 45 && c.duration <= 60), `${byDur.data?.total}`);
 const bySlot = await call('GET', '/classes?timeSlot=evening');
 check('Class scheduling', 'Filter by time slot (evening)', bySlot.status === 200 && bySlot.data?.total > 0, `${bySlot.data?.total}`);
+// regression for BUG-006: every time slot must have classes, otherwise the filter looks broken
+const byAfternoon = await call('GET', '/classes?timeSlot=afternoon');
+check('Class scheduling', 'Filter by time slot (afternoon) has classes', byAfternoon.status === 200 && byAfternoon.data?.total > 0, `${byAfternoon.data?.total}`);
 
 // 2. Trainer profiles
 const tl = await call('GET', '/trainers');

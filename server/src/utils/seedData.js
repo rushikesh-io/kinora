@@ -84,8 +84,10 @@ const COMMENTS = [
   'Best trainer I have worked with so far.',
 ];
 
+// Mon–Sat: morning, lunchtime and evening windows (so every time-slot filter has classes)
 const AVAILABILITY = [1, 2, 3, 4, 5, 6].flatMap((day) => [
   { day, start: '06:00', end: '10:00' },
+  { day, start: '12:00', end: '15:00' },
   { day, start: '17:00', end: '21:00' },
 ]);
 
@@ -152,7 +154,8 @@ export async function seedDatabase({ log = console.log } = {}) {
   }
 
   const classDocs = [];
-  const SLOT_HOURS = [6, 7, 8, 17, 18, 19];
+  // start hours inside the availability windows above: morning, afternoon (12–2 pm) and evening
+  const SLOT_HOURS = [6, 7, 8, 12, 13, 17, 18, 19];
   trainerUsers.forEach((trainer, i) => {
     const profile = profiles[i];
     for (let offset = -10; offset <= 14; offset += 1) {
@@ -211,9 +214,12 @@ export async function seedDatabase({ log = console.log } = {}) {
 
   // demo member: 3 completed classes (2 reviewed, 1 waiting for review) + 1 upcoming paid booking
   const demo = members[0];
-  const demoPast = past.filter((c) => ['yoga', 'cardio', 'pilates', 'zumba'].includes(c.type)).slice(0, 3);
+  const demoPast = past.filter((c) => ['yoga', 'cardio', 'pilates', 'zumba'].includes(c.type) && c.bookedCount < c.capacity).slice(0, 3);
   for (const [idx, cls] of demoPast.entries()) {
     const booking = await Booking.create({ user: demo._id, trainer: cls.trainer, fitnessClass: cls._id, status: 'completed', amount: cls.price, reviewed: idx < 2 });
+    // the demo member took a seat too, so the class's seat counter must include them
+    cls.bookedCount += 1;
+    await cls.save();
     if (idx < 2) {
       await Review.create({ user: demo._id, trainer: cls.trainer, booking: booking._id, fitnessClass: cls._id, rating: 5, comment: 'Loved this class, felt great afterwards!' });
     }
