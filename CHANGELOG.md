@@ -1,0 +1,57 @@
+# Changelog
+
+Rushikesh – Online Personalized Fitness Class Booking Platform (Kinora)
+
+All notable changes to this project. Dates are in India time.
+
+**About AI assistance:** this project was built with an AI coding assistant (Claude, by Anthropic). Every entry below was written or changed with its help, at my direction. Commits made with that help end with a `Co-Authored-By: Claude` line, so `git log` shows exactly which ones.
+
+## [1.1.0] – 13 December 2026: project audit
+
+A full audit (code, GitHub, Netlify, Render, MongoDB, testing, security), done read-only first. Fixes were applied only after I approved them. Details: [FINAL_PROJECT_AUDIT.md](FINAL_PROJECT_AUDIT.md), [BUG_REPORT.md](BUG_REPORT.md), [TESTING_REPORT.md](TESTING_REPORT.md).
+
+### Fixed
+- **BUG-005** Removed the Mongoose deprecation warning that appeared on every booking: `{ new: true }` → `{ returnDocument: 'after' }` in `server/src/services/bookingService.js`. Same behaviour. (`45113a5`)
+- **BUG-006** The "Afternoon" time filter always showed nothing because no demo trainer worked in the afternoon. Seed data now has a 12:00–15:00 availability window and afternoon start times. (`de1126b`)
+- **BUG-007** The seed script didn't add the demo member's 3 completed bookings to those classes' seat counters. It does now, and only picks classes with a free seat. (`de1126b`)
+- **BUG-008** The new `check:data` script used the status name `pending` instead of `pending_payment`. (`ac68b86`)
+- Deploy config comments: replaced an example backend address that belongs to someone else's service with a placeholder (`netlify.toml`, `render.yaml`).
+
+### Added
+- `npm run test:live` (`server/scripts/live-check.mjs`): 57 API checks that only read data or send requests that must be rejected, so it is safe to run on production. (`db388e7`)
+- `npm run check:data` (`server/scripts/check-data.mjs`): read-only database checks (duplicate emails, broken references, seat counters, overbooking, ratings, classes per time slot). (`db388e7`)
+- E2E regression check: the afternoon filter must return classes (36 checks now, was 35). (`de1126b`)
+- Documentation: README rewrite with live links, PROJECT_ARCHITECTURE, API_DOCUMENTATION, DEPLOYMENT_GUIDE, TESTING_REPORT, BUG_REPORT, CODE_REVIEW, CHANGELOG, FINAL_PROJECT_AUDIT.
+- README: AI-assistance disclosure.
+
+### Production data changes (approved; nothing was deleted)
+- Seat counters corrected on 3 past classes ("Sunrise Vinyasa Flow" 3 → 4, "Mat Pilates Basics" 3 → 4, "Mat Pilates Basics" 2 → 3). Each update only applied if the counter still had the old value.
+- The 6 demo trainers' availability: existing windows kept, a 12:00–15:00 window added for Monday–Saturday.
+- 18 afternoon classes created through the normal trainer API (14–26 December 2026), so availability and overlap rules were applied.
+- During testing, one demo-payment booking ("Boxing Conditioning", ₹199) was made as the demo member. No real money was involved.
+
+### Not changed (waiting for the owner)
+- Brevo (emails), Razorpay test keys (payments) and Cloudinary (uploads) on Render: BUG-001, BUG-002, BUG-003.
+- Netlify badge setting (BUG-004), server region (BUG-010), database user role (BUG-011).
+
+## [1.0.0] – 12 December 2026: first public version
+
+First commit `588ea68`, deployed to Render and Netlify.
+
+### Features
+- **Members:** sign up / login (bcrypt + JWT), 3-step welcome quiz, goals and preferences, classes as cards or a day-by-day schedule with filters (type, duration, time slot, date, level, format, price), trainer profiles, booking with a 15-minute seat hold, Razorpay or demo payment, add to calendar (.ics), reschedule and cancel with refund (2-hour cut-off), dashboard with weekly goal ring, streak and 8-week chart, recommendations with reasons, reviews after a completed class.
+- **Trainers:** profile with qualifications, expertise, specializations, photos and videos; weekly availability; create, edit and cancel classes (cancelling refunds everyone); bookings and attendee lists; stats; replies to reviews.
+- **System:** emails (Brevo/SMTP) and optional SMS (Twilio), scheduler every 5 minutes (hold expiry, completion, reminders), in-memory database for local development, seed script, E2E test script (35 checks).
+
+### Design
+- "Studio" design system (Fraunces + DM Sans, forest ink, one coral accent, real photography), documented in [DESIGN.md](DESIGN.md) with a live page at `/design-system`. Accessibility basics: 4.5:1 contrast, visible focus, 40 px+ touch targets, reduced-motion support.
+
+### Security
+- Upgraded `mongoose` to 9, `nodemailer` to 10 and `node-cron` to 4 to clear known advisories (production packages: 0 vulnerabilities).
+- helmet, CORS allowlist, rate limit on auth routes, 1 MB JSON limit, field allowlists on updates, regex-escaped search, ownership checks on bookings, classes and reviews.
+
+### Deployment
+- `render.yaml` Blueprint (backend) and `netlify.toml` (frontend). Netlify linked to GitHub for automatic deploys.
+
+### Naming
+- The project was first called "FitBook". It was renamed **Kinora** before publishing because that name was too close to existing apps.

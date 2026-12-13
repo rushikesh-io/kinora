@@ -1,0 +1,167 @@
+# Bug report
+
+Rushikesh – Online Personalized Fitness Class Booking Platform (Kinora)
+
+Found during the project audit on 13 December 2026. Severity: **High** = a required feature doesn't work for real users; **Medium** = works, but with a visible problem or risk; **Low** = minor, or only affects data quality or developers.
+
+## Overview
+
+| ID | Title | Severity | Status |
+|---|---|---|---|
+| BUG-001 | Emails are not sent in production | High | Open: needs the owner's Brevo account |
+| BUG-002 | Payments run in demo mode in production | High | Open: needs the owner's Razorpay test keys |
+| BUG-003 | Trainer uploads are lost when Render restarts | Medium | Open: needs the owner's Cloudinary account |
+| BUG-004 | Netlify badge covers the mobile "Book" button | Medium | Open: a dashboard setting for the owner to switch off |
+| BUG-005 | Mongoose deprecation warning on every booking | Low | **Fixed and verified** |
+| BUG-006 | "Afternoon" filter never shows any class | Low | **Fixed and verified** |
+| BUG-007 | 3 class seat counters one seat too low | Low | **Fixed and verified** |
+| BUG-008 | Data-check script used the wrong status name | Low | **Fixed and verified** |
+| BUG-009 | Vulnerable MongoDB driver inside a dev-only test tool | Low | Accepted risk (dev only) |
+| BUG-010 | Slow member dashboard (≈3.8 s) | Medium | Open: owner to decide on the server region |
+| BUG-011 | Database user has more permissions than needed | Low | Open: owner to decide |
+
+---
+
+### BUG-001: Emails are not sent in production
+| | |
+|---|---|
+| **File / component** | `server/src/services/notify.js` (email sender); Render environment variables |
+| **Severity** | High |
+| **Description** | Booking confirmations, payment receipts, cancellations and reminders never reach members. |
+| **Steps to reproduce** | 1. Book a class on the live site. 2. Check the inbox. 3. Check the Render logs. |
+| **Expected** | An email arrives. |
+| **Actual** | No email. Render logs show lines like `[email not configured] to=... subject="Booking confirmed: ..."`. |
+| **Root cause** | No `BREVO_API_KEY` / `EMAIL_FROM_ADDRESS` is set on Render. The code is designed to log the email instead of failing when no provider is configured. Render's free plan blocks SMTP ports, so Brevo's HTTP API is needed. |
+| **Fix** | No code change needed. The owner creates a free Brevo account, verifies a sender address, and adds `BREVO_API_KEY` and `EMAIL_FROM_ADDRESS` in Render → kinora-api → Environment. |
+| **Retest** | Not yet possible. |
+
+### BUG-002: Payments run in demo mode in production
+| | |
+|---|---|
+| **File / component** | `server/src/services/razorpay.js`, `paymentController.js`; Render environment variables |
+| **Severity** | High |
+| **Description** | Checkout confirms bookings with one click instead of opening Razorpay. |
+| **Steps to reproduce** | Open https://kinora-api-rgxv.onrender.com/api/payments/config |
+| **Expected** | `"mode": "razorpay"` with a test key id. |
+| **Actual** | `{"mode":"demo","keyId":null,"currency":"INR"}` |
+| **Root cause** | `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are not set on Render. The app intentionally falls back to demo mode so it stays usable. |
+| **Fix** | No code change needed. The owner creates Razorpay **test-mode** keys and adds both variables on Render. |
+| **Retest** | Not yet possible. |
+
+### BUG-003: Trainer uploads are lost when Render restarts
+| | |
+|---|---|
+| **File / component** | `server/src/services/media.js` |
+| **Severity** | Medium |
+| **Description** | Photos and videos a trainer uploads disappear after a redeploy or restart. |
+| **Steps to reproduce** | 1. As a trainer, upload a photo. 2. Push a commit (Render redeploys). 3. Open the profile. |
+| **Expected** | The photo is still there. |
+| **Actual** | The image link is broken (the file was on the old server's disk). |
+| **Root cause** | Without Cloudinary keys, uploads are saved to `server/uploads`. Render's free plan has a temporary disk that is wiped on every deploy. |
+| **Fix** | No code change needed. Add `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` on Render. YouTube links and seeded photos are not affected. |
+| **Retest** | Not yet possible. |
+
+### BUG-004: Netlify badge covers the mobile "Book" button
+| | |
+|---|---|
+| **File / component** | Netlify site setting (not in the code); `client/src/pages/ClassDetail.jsx` sticky booking bar |
+| **Severity** | Medium |
+| **Description** | On phones, the floating "Powered by Netlify" badge sits on top of the sticky "Log in to book" / "Book for ₹…" button. |
+| **Steps to reproduce** | Open any class on https://kinora-fitness.netlify.app at 375 px width and scroll. |
+| **Expected** | The Book button is fully visible and tappable. |
+| **Actual** | The badge covers part of it. |
+| **Root cause** | Netlify adds the badge to sites on the free plan unless it is switched off in the site settings. My automated overlap check missed it (the badge lives outside the page's own elements); it was found on a screenshot. |
+| **Fix** | Netlify → kinora-fitness → Project configuration → General → "Powered by Netlify badge" → turn it off. The Netlify tools available to me can't change this setting, so the owner has to do it. |
+| **Retest** | Pending. |
+
+### BUG-005: Mongoose deprecation warning on every booking
+| | |
+|---|---|
+| **File / component** | `server/src/services/bookingService.js` → `reserveSeat()` |
+| **Severity** | Low |
+| **Description** | Each booking printed a deprecation warning in the Render logs. |
+| **Steps to reproduce** | Book a class, then look at the server log. |
+| **Expected** | No warnings. |
+| **Actual** | Mongoose warned that the `new: true` option is deprecated. |
+| **Root cause** | After upgrading to Mongoose 9 (to remove security advisories), the old `{ new: true }` option still works but is deprecated. |
+| **Fix** | Replaced it with `{ returnDocument: 'after' }`, which does the same thing: return the class as it is after the seat is taken. |
+| **Implementation** | Commit `45113a5` |
+| **Retest** | Ran all 36 E2E flows (including booking) on a fresh server: **0** "deprecated" lines in the server log. ✅ |
+
+### BUG-006: "Afternoon" filter never shows any class
+| | |
+|---|---|
+| **File / component** | `server/src/utils/seedData.js` (demo data); production database |
+| **Severity** | Low |
+| **Description** | Choosing "Afternoon" on the classes page always showed "no classes", which looks like a broken filter. |
+| **Steps to reproduce** | Open `/classes?timeSlot=afternoon` (API) or pick Afternoon on the site. |
+| **Expected** | Classes between 12:00 and 17:00. |
+| **Actual** | `total: 0` |
+| **Root cause** | The filter itself worked. The demo trainers were only available 06:00–10:00 and 17:00–21:00, so no class ever started in the afternoon. |
+| **Fix** | (1) Seed data: added a 12:00–15:00 availability window and 12:00 / 13:00 start times. (2) Production, without deleting anything: each demo trainer's existing availability was kept and a 12:00–15:00 window (Mon–Sat) added, then 18 afternoon classes were created through the normal trainer API, so all the usual rules (availability, no overlaps) were applied. (3) New E2E and live checks fail if a time slot is empty. |
+| **Implementation** | Commit `de1126b` (seed and test); production data change on 13 Dec 2026 |
+| **Retest** | Local E2E: afternoon has 31 classes ✅. Production `test:live`: afternoon has 18 classes, all inside 12:00–17:00 ✅. `check:data`: passes ✅. |
+
+### BUG-007: 3 class seat counters one seat too low
+| | |
+|---|---|
+| **File / component** | `server/src/utils/seedData.js`; production database |
+| **Severity** | Low |
+| **Description** | Three past classes showed one seat fewer taken than they really had. |
+| **Steps to reproduce** | Run `npm run check:data` (before the fix). |
+| **Expected** | Each class's `bookedCount` equals its bookings that hold a seat. |
+| **Actual** | "Sunrise Vinyasa Flow" 3 vs 4, "Mat Pilates Basics" 3 vs 4, and another "Mat Pilates Basics" 2 vs 3. |
+| **Root cause** | The seed script created the demo member's 3 completed bookings without increasing the class's seat counter. |
+| **Fix** | (1) Seed: increase `bookedCount` for each demo booking, and only pick classes with a free seat. (2) Production: a one-off script set the counter to the real number of bookings for **only those 3 classes**, and only if the counter still had the old value (so it couldn't overwrite a change made in between). Nothing else was changed. |
+| **Implementation** | Commit `de1126b` (seed); production data change on 13 Dec 2026 |
+| **Retest** | `check:data` on production: "Classes whose seat counter does not match bookings: 0" ✅ |
+
+### BUG-008: Data-check script used the wrong status name
+| | |
+|---|---|
+| **File / component** | `server/scripts/check-data.mjs` |
+| **Severity** | Low (found in my own new script before anyone relied on it) |
+| **Description** | The script counted bookings with status `pending`, but the app calls a held seat `pending_payment`. |
+| **Expected / Actual** | A member in the middle of paying should count as a taken seat; the script would have reported a false mismatch. |
+| **Root cause** | I wrote the status name from memory instead of checking the `Booking` model. |
+| **Fix** | Use `pending_payment`. At the time BUG-007 was fixed, production had no `pending_payment` bookings, so that fix was not affected. |
+| **Implementation** | Commit `ac68b86` |
+| **Retest** | `check:data` on production passes ✅ |
+
+### BUG-009: Vulnerable MongoDB driver inside a dev-only test tool
+| | |
+|---|---|
+| **File / component** | `server/package.json` → devDependency `mongodb-memory-server-core` 10.4.3 |
+| **Severity** | Low for this project (reported as Critical by npm) |
+| **Description** | `npm audit` reports 2 critical advisories (GHSA-qmhq-mh7j-xr7c, GHSA-c5cf-gf4q-92vj) in the copy of the `mongodb` driver used by the in-memory test database. |
+| **Steps to reproduce** | `cd server && npm audit` |
+| **Expected** | 0 vulnerabilities. |
+| **Actual** | 2 critical; `npm audit --omit=dev` shows **0**. |
+| **Root cause** | The test tool bundles an older driver. The fixed version (12.x) failed to start on this Windows machine ("Instance failed to start within 10000ms"), so version 10 was kept. |
+| **Why the risk is low** | It is a dev dependency: it isn't used in production (Render runs with `NODE_ENV=production`, and the app only loads it when `MONGO_URI` is empty). The advisories concern connecting to remote/SRV and OIDC-authenticated servers, while this tool only connects to a local throwaway database. |
+| **Fix** | Accepted for now. Revisit when `mongodb-memory-server-core` 12 works on this machine. |
+
+### BUG-010: Slow member dashboard (≈3.8 s)
+| | |
+|---|---|
+| **File / component** | Hosting setup (`render.yaml` region); `server/src/controllers/userController.js` → `dashboard` |
+| **Severity** | Medium |
+| **Description** | The member dashboard takes about 3.8 s to load on production; most other requests take under 1 s. |
+| **Root cause** | The Render service runs in **Oregon (USA)** while the Atlas database is in **Mumbai (India)**. Every database query crosses the Pacific (≈250 ms), and the dashboard runs several queries one after another. |
+| **Fix options** | (a) Create a new Render service in **Singapore** (closest to Mumbai; Render can't move an existing service), or (b) move the database closer to Oregon. Both change production and need the owner's approval. Code-side, some dashboard queries could run in parallel. |
+| **Retest** | Not done; waiting for a decision. |
+
+### BUG-011: Database user has more permissions than needed
+| | |
+|---|---|
+| **File / component** | MongoDB Atlas → Database Access → user `kinora_app` |
+| **Severity** | Low |
+| **Description** | The app's database user has `readWriteAnyDatabase`, which can write to **every** database in the cluster. |
+| **Root cause** | It's the default option when creating a user in Atlas. |
+| **Fix** | In Atlas, change the user's role to `readWrite` on the `kinora` database only. No code change and no downtime, but it is a production security setting, so the owner should make the change. |
+| **Retest** | After the change: `npm run check:data` and `npm run test:live` should still pass. |
+
+## Security notes (by design, not bugs)
+- **Atlas network access is open to `0.0.0.0/0`.** Render's free plan has no fixed outgoing IP address, so the database can't be limited to one IP. It is still protected by the username and a strong password. Paid Render plans offer static IPs.
+- **The login token is stored in `localStorage`.** That's simple and common, but a cross-site scripting (XSS) bug could read it. React escapes output by default, and no `dangerouslySetInnerHTML` with user content is used. An `httpOnly` cookie would be stronger.
+- **Cold starts:** the free Render plan sleeps after 15 minutes, so the first request can take about 50 s.
