@@ -82,6 +82,11 @@ Errors: `400` Email and password are required; `401` Invalid email or password (
 ### GET /auth/me
 Logged in. Returns `{ token, user }` for the current account (`trainerProfileId` for trainers). The password is never returned.
 
+### POST /users/me/avatar
+Logged in (member or trainer). Multipart form with one `file`: JPG, PNG or WebP, up to 5 MB. Saves it as the account's profile photo right away. On Cloudinary it is cropped to 400 × 400 around the face.
+Response `201`: `{ "url": "https://...", "user": { ... } }`.
+Errors: `400` Choose a photo to upload / Use a JPG, PNG or WebP photo / File too large; `401`; `502` We could not save that photo.
+
 ### PUT /auth/me
 Logged in. Updates the profile and preferences. Only these fields are accepted; anything else (e.g. `role`, `email`) is ignored.
 ```json
@@ -141,8 +146,9 @@ Trainer. Creates a class. Required: `title`, `type`, `startTime`, `duration`, `c
 { "title": "Lunchtime Yoga Reset", "description": "...", "type": "yoga", "level": "all", "startTime": "2026-12-14T12:30:00+05:30",
   "duration": 45, "capacity": 12, "price": 199, "mode": "online", "location": "Live video link shared after booking" }
 ```
-Response `201`: `{ "class": { ... } }`.
-Errors: `400` `<field>` is required / Invalid start time / Start time must be in the future / This time is outside your availability / Create your trainer profile first / schema limits (duration 10–240, capacity 1–200, price ≥ 0); `409` This overlaps with your class "...".
+Optional: `repeatWeeks` (0–12, default 0) also publishes the class at the same time in each of the following weeks. If any week clashes, nothing is created.
+Response `201`: `{ "class": { ... }, "classes": [ ... ] }` (`classes` has every session created; `class` is the first).
+Errors: `400` Repeat must be between 0 and 12 weeks / `<field>` is required / Invalid start time / Start time must be in the future / This time is outside your availability / Create your trainer profile first / schema limits (duration 10–240, capacity 1–200, price ≥ 0); `409` This overlaps with your class "..." on `<date>`.
 
 ### PUT /classes/:id
 Trainer (owner). Same fields as create, all optional. Response `200`: `{ "class": { ... } }`. Booked members are emailed if the time changes.
@@ -233,12 +239,12 @@ Response `200`: `{ "booking": { ..., "status": "cancelled", "refundStatus": "ref
 Errors: `400` This booking is not active / The class has already started; `403` Only the member can cancel this booking; `404`.
 
 ### GET /bookings/:id/reschedule-options
-Logged in (owner). Future classes by the same trainer that the booking can move to. Response `200`: `{ "classes": [ ... ] }`.
+Logged in (owner). Other future time slots of the **same class** (same trainer, title and type) with a free seat, at no higher price, that the member hasn't already booked. Response `200`: `{ "classes": [ ... ] }`.
 
 ### PATCH /bookings/:id/reschedule
-Member (owner). Body: `{ "newClassId": "6762..." }`. Moves a confirmed booking to another class by the same trainer, at least 2 hours before the original class. The new class may not cost more than was paid.
+Member (owner). Body: `{ "newClassId": "6762..." }`. Moves a confirmed booking to another time slot of the same class (same trainer, title and type), at least 2 hours before the original slot. The new slot may not cost more than was paid.
 Response `200`: `{ "booking": { ..., "rescheduleHistory": [ { "from", "to", "at" } ] } }`.
-Errors: `400` Only confirmed bookings can be rescheduled / ...at least 2 hours before class / Choose a different class / ...same trainer / The new class costs more than you paid; `403`; `404` New class not found; `409` You already have a booking for that class / That class is full or no longer available.
+Errors: `400` Only confirmed bookings can be rescheduled / ...at least 2 hours before class / Choose a different time slot / You can only move to another time slot of the same class / That time slot costs more than you paid; `403`; `404` That time slot was not found; `409` You already have a booking for that time slot / That time slot is full or no longer available.
 
 ---
 
@@ -319,7 +325,7 @@ Member. Personalized picks with the reasons behind each one.
 
 ---
 
-## Endpoint summary (39)
+## Endpoint summary (40)
 
 | # | Method | Path | Access |
 |---|---|---|---|
@@ -362,3 +368,4 @@ Member. Personalized picks with the reasons behind each one.
 | 37 | GET | /reviews/me/written | Member |
 | 38 | GET | /reviews/trainer/:trainerUserId | Public |
 | 39 | PATCH | /reviews/:id/respond | Trainer (reviewed) |
+| 40 | POST | /users/me/avatar | Logged in |

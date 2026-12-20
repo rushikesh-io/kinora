@@ -35,7 +35,7 @@ Rushikesh – Online Personalized Fitness Class Booking Platform (Kinora)
 | `src/components/` | Reusable pieces: `Layout`, `ProtectedRoute`, `ClassCard`, `TrainerCard`, `AuthShell`, `ReviewModal`, and small UI parts in `ui.jsx` |
 | `src/pages/` | One file per screen: Home, Classes, ClassDetail, Trainers, TrainerDetail, Login, Register, Welcome, Dashboard, MyBookings, Checkout, Profile, DesignSystem, NotFound |
 | `src/pages/trainer/` | Trainer studio: Overview, Classes, Availability, Bookings, Reviews, Profile |
-| `src/utils/` | Formatting (dates, money, class-type colors and photos) and calendar (.ics) export |
+| `src/utils/` | Formatting (dates, money, class-type colors and photos) and calendar (Google link, .ics) export, form rules |
 | `src/index.css` | Tailwind v4 design tokens and shared classes (see [DESIGN.md](DESIGN.md)) |
 
 **State management:** React state inside each page, plus one `AuthContext` for the logged-in user. Data is fetched from the API when a page opens; there is no global store, because pages don't share much data.
@@ -58,7 +58,7 @@ errors → middleware/error.js       (one place that turns errors into JSON with
 |---|---|
 | `src/server.js`, `src/app.js` | Starts the server; builds the Express app and its middleware |
 | `src/config/` | Constants (class types, goals, time slots, cut-off hours) and the database connection |
-| `src/routes/index.js` | All 39 endpoints in one file, so access rules can be seen at a glance |
+| `src/routes/index.js` | All 40 endpoints in one file, so access rules can be seen at a glance |
 | `src/middleware/` | `auth.js` (`protect`: valid JWT; `authorize`: allowed roles), `error.js` (404 and error handler) |
 | `src/controllers/` | auth, classes, trainers, bookings, payments, reviews, users |
 | `src/services/` | `bookingService` (seat hold, cancel, refund), `recommendations`, `razorpay`, `notify` (email/SMS), `emailTemplates`, `media` (uploads), `progress` (weekly goal and streak) |

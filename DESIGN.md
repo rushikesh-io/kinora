@@ -74,7 +74,7 @@ React components: `ClassCard`, `TrainerCard`, `AuthShell`, `TypeIcon`, `TypeBadg
 - **Home:** serif hero, photo collage with a live "Up next" schedule, browse-by-type photo tiles, how it works, coaches.
 - **Classes:** date strip, filters (a bottom sheet on phones), **Cards / Schedule** views. Schedule is a timetable grouped by day.
 - **Class detail:** photo hero, facts grid, capacity bar, sticky Book bar on phones.
-- **Checkout → Confirmed:** progress steps, hold timer, then a success screen with **Add to calendar** (.ics).
+- **Checkout → Confirmed:** progress steps, hold timer, then a success screen with **Add to calendar** (Google Calendar, .ics, or by hand).
 - **Welcome quiz:** 3 steps (goals, class types, time/level/weekly goal) right after signup.
 - **Dashboard:** next-class photo hero, **weekly goal ring, streak and 8-week chart**, stats, classes to review, recommendations.
 

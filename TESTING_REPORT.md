@@ -6,6 +6,36 @@ Rushikesh – Online Personalized Fitness Class Booking Platform (Kinora)
 - **Code tested:** `main` branch from commit `db388e7` onwards (the production backend was running `db388e7` during the live tests)
 - **Tested by:** the AI coding assistant (Claude), as part of the project audit. Every number below comes from a real run; nothing is estimated.
 
+## 0. Retest after reviewer feedback (20 December 2026)
+
+Version 1.2.0: inline validation, photo upload, same-class reschedule, calendar options, weekly classes.
+
+| Test | Where | Result |
+|---|---|---|
+| End-to-end flows (`npm run test:e2e`) | Local server, in-memory database | **43 / 43 passed** |
+| API checks (`npm run test:live`) | Local server | 57 / 58: the one failure is the check that the live frontend address is allowed, which the local settings don't include |
+| Frontend production build | Local | Passed |
+| Browser checks | Local, 1024 px and 375 px | Passed, after fixing BUG-012 |
+
+New end-to-end checks:
+
+| Area | Test case | Expected | Result |
+|---|---|---|---|
+| Profile | Photo upload is saved and the image opens | 201, image loads | Pass |
+| | A file that is not an image is rejected | 400 | Pass |
+| | A photo over 5 MB is rejected | 400 | Pass |
+| Booking | Reschedule offers only other time slots of the same class | Same trainer, title and type | Pass |
+| | Rescheduling to a different class is rejected | 400 | Pass |
+| Trainer | Weekly repeat publishes the class in each week | 3 sessions, 7 days apart | Pass |
+| | A clash in any week rejects the whole series | 409, nothing created | Pass |
+| | Too many repeat weeks rejected | 400 | Pass |
+
+Checked in the browser: empty and wrong values on sign-up, login, class and trainer profile forms show a message under each field; email already used, wrong password and time outside availability show under the right field; photo upload with wrong type, too large and valid files; reschedule moved a booking from 24 to 31 December; the Google Calendar link carries the right title, time and place.
+
+Not tested: a real Razorpay payment, a real email and a Cloudinary upload, because their keys are not on the server yet.
+
+The sections below are the original report from 13 December.
+
 ## 1. Summary
 
 | Test | Where | Result |
@@ -141,8 +171,8 @@ A third check ("unknown role is rejected") was removed: it re-used an existing e
 During the audit, one real booking was made on production to test the full booking flow: the demo member booked "Boxing Conditioning" (₹199) using **demo payment** (no money involved). It was left in place.
 
 ## 9. Not tested
-- **Real emails:** the live site writes emails to the server log by the owner's choice (BUG-001); the log lines confirm each email is triggered.
-- **Real Razorpay checkout:** the live site runs payments in demo mode by the owner's choice (BUG-002). The demo flow is tested end to end; the Razorpay signature check is covered by code review only.
+- **Real emails:** the live site writes emails to the server log (BUG-001); the log lines confirm each email is triggered.
+- **Real Razorpay checkout:** the live site runs payments in demo mode (BUG-002). The demo flow is tested end to end; the Razorpay signature check is covered by code review only.
 - **Uploads surviving a redeploy:** Cloudinary is not configured (BUG-003).
 - **SMS (Twilio):** not configured.
 - **Load testing:** not done; the free hosting plans aren't suited to it.

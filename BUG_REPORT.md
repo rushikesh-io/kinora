@@ -8,8 +8,8 @@ Found during the project audit on 13 December 2026. Severity: **High** = a requi
 
 | ID | Title | Severity | Status |
 |---|---|---|---|
-| BUG-001 | Emails are logged, not sent, in production | Info | **Demo mode by choice** (owner decision) |
-| BUG-002 | Payments run in demo mode in production | Info | **Demo mode by choice** (owner decision) |
+| BUG-001 | Emails are logged, not sent, in production | High | Open: needs the owner's Brevo key on Render |
+| BUG-002 | Payments run in demo mode in production | High | Open: needs the owner's Razorpay test keys on Render |
 | BUG-003 | Trainer uploads are lost when Render restarts | Medium | Open: needs the owner's Cloudinary account |
 | BUG-004 | Netlify badge covers the mobile "Book" button | Medium | **Fixed and verified** |
 | BUG-005 | Mongoose deprecation warning on every booking | Low | **Fixed and verified** |
@@ -19,6 +19,7 @@ Found during the project audit on 13 December 2026. Severity: **High** = a requi
 | BUG-009 | Vulnerable MongoDB driver inside a dev-only test tool | Low | Accepted risk (dev only) |
 | BUG-010 | Slow member dashboard (≈3.8 s) | Medium | Open: owner to decide on the server region |
 | BUG-011 | Database user has more permissions than needed | Low | Open: owner to decide |
+| BUG-012 | Header covered the top of pop-ups | Medium | **Fixed and verified** |
 
 ---
 
@@ -26,29 +27,29 @@ Found during the project audit on 13 December 2026. Severity: **High** = a requi
 | | |
 |---|---|
 | **File / component** | `server/src/services/notify.js` (email sender); Render environment variables |
-| **Severity** | Info (was High; now a deliberate choice) |
+| **Severity** | High |
 | **Description** | Booking confirmations, payment receipts, cancellations and reminders never reach members. |
 | **Steps to reproduce** | 1. Book a class on the live site. 2. Check the inbox. 3. Check the Render logs. |
 | **Expected** | An email arrives. |
 | **Actual** | No email. Render logs show lines like `[email not configured] to=... subject="Booking confirmed: ..."`. |
 | **Root cause** | No `BREVO_API_KEY` / `EMAIL_FROM_ADDRESS` is set on Render. The code is designed to log the email instead of failing when no provider is configured. Render's free plan blocks SMTP ports, so Brevo's HTTP API is needed. |
-| **Decision** | Owner decision, 13 December 2026: the live site stays in this mode; no email provider will be connected for the submission. The email code is complete (templates for confirmation, payment receipt, cancellation, reschedule, class change and 24-hour reminder) and is triggered at the right moments, as the Render logs show. |
-| **To turn it on later** | No code change needed: create a free Brevo account, verify a sender address, and add `BREVO_API_KEY` and `EMAIL_FROM_ADDRESS` in Render → kinora-api → Environment. |
-| **Retest** | Not applicable while in demo mode. |
+| **Decision** | On 13 December 2026 the owner chose to leave this off. Reviewer feedback (20 December 2026) asked for working emails, so it is open again. The email code is complete (templates for confirmation, payment receipt, cancellation, reschedule, class change and 24-hour reminder) and is triggered at the right moments, as the Render logs show. |
+| **To turn it on** | No code change needed: create a free Brevo account, verify a sender address, and add `BREVO_API_KEY` and `EMAIL_FROM_ADDRESS` in Render → kinora-api → Environment. |
+| **Retest** | Waiting for the keys. |
 
 ### BUG-002: Payments run in demo mode in production
 | | |
 |---|---|
 | **File / component** | `server/src/services/razorpay.js`, `paymentController.js`; Render environment variables |
-| **Severity** | Info (was High; now a deliberate choice) |
+| **Severity** | High |
 | **Description** | Checkout confirms bookings with one click instead of opening Razorpay. |
 | **Steps to reproduce** | Open https://kinora-api-rgxv.onrender.com/api/payments/config |
 | **Expected** | `"mode": "razorpay"` with a test key id. |
 | **Actual** | `{"mode":"demo","keyId":null,"currency":"INR"}` |
 | **Root cause** | `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are not set on Render. The app intentionally falls back to demo mode so it stays usable. |
-| **Decision** | Owner decision, 13 December 2026: the live site stays in demo mode, so no payment account is needed and no money is involved. The Razorpay integration is complete in code: order creation, checkout, server-side HMAC-SHA256 signature check, refunds on cancellation. |
-| **To turn it on later** | No code change needed: create Razorpay **test-mode** keys and add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` on Render. |
-| **Retest** | Not applicable while in demo mode. |
+| **Decision** | On 13 December 2026 the owner chose to leave this off. Reviewer feedback (20 December 2026) asked for Razorpay test mode end to end, so it is open again. The Razorpay integration is complete in code: order creation, checkout, server-side HMAC-SHA256 signature check, refunds on cancellation. |
+| **To turn it on** | No code change needed: create Razorpay **test-mode** keys and add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` on Render. |
+| **Retest** | Waiting for the keys. |
 
 ### BUG-003: Trainer uploads are lost when Render restarts
 | | |
@@ -163,6 +164,16 @@ Found during the project audit on 13 December 2026. Severity: **High** = a requi
 | **Root cause** | It's the default option when creating a user in Atlas. |
 | **Fix** | In Atlas, change the user's role to `readWrite` on the `kinora` database only. No code change and no downtime, but it is a production security setting, so the owner should make the change. |
 | **Retest** | After the change: `npm run check:data` and `npm run test:live` should still pass. |
+
+### BUG-012: Header covered the top of pop-ups
+| | |
+|---|---|
+| **File / component** | `client/src/components/ui.jsx` → `Modal` |
+| **Severity** | Medium |
+| **Description** | In tall pop-ups, such as the trainer's "New class" form, the site header covered the top edge. On phones a pop-up opened from a booking card could also be cut off. |
+| **Root cause** | Pop-ups were rendered inside the page content. That area is animated, which traps anything "fixed" inside it. |
+| **Fix** | `Modal` is rendered on `<body>` with React's `createPortal`, so it covers the whole screen from any page. |
+| **Retest** | "New class" at 1024 × 768 and "Add to calendar" at 375 × 812: both fully visible, no sideways scrolling ✅ |
 
 ## Security notes (by design, not bugs)
 - **Atlas network access is open to `0.0.0.0/0`.** Render's free plan has no fixed outgoing IP address, so the database can't be limited to one IP. It is still protected by the username and a strong password. Paid Render plans offer static IPs.

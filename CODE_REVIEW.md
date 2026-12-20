@@ -9,7 +9,7 @@ Reviewed on 13 December 2026 by the AI coding assistant (Claude) as part of the 
 ## 1. Folder structure — Good
 - Clear split: `client/` (React) and `server/` (Express), each deployable on its own.
 - The server follows a familiar layering: `routes → middleware → controllers → services → models`. Business rules that several controllers need (seat holds, refunds, notifications, recommendations) live in `services/`, not in controllers.
-- All 39 routes are in one file (`server/src/routes/index.js`), so each endpoint's access rule can be checked in one place.
+- All 40 routes are in one file (`server/src/routes/index.js`), so each endpoint's access rule can be checked in one place.
 
 ## 2. Naming — Good
 - Names say what things do: `reserveSeat`, `releaseSeat`, `isBeforeCutoff`, `fitsAvailability`, `assertNoOverlap`, `recommendForUser`.
@@ -28,7 +28,7 @@ Reviewed on 13 December 2026 by the AI coding assistant (Claude) as part of the 
 
 ## 5. Maintainability — Medium
 - **Large page components:** `Classes.jsx` (361 lines), `Dashboard.jsx` (351) and `TrainerClasses.jsx` (275) mix data loading, filter state and layout. Splitting them into smaller components (e.g. a `ClassFilters` component) would make changes safer.
-- **No unit tests.** Testing is done with the end-to-end script (36 flows) and the live check (57 checks). Those catch broken flows, but a unit test suite (e.g. for `fitsAvailability`, refund rules and the recommendation scoring) would pinpoint failures faster.
+- **No unit tests.** Testing is done with the end-to-end script (43 flows) and the live check (58 checks). Those catch broken flows, but a unit test suite (e.g. for `fitsAvailability`, refund rules and the recommendation scoring) would pinpoint failures faster.
 - **No CI.** Tests only run when someone runs them. A GitHub Actions workflow running `test:e2e` on each push would catch regressions before they deploy.
 - Plain JavaScript (no TypeScript), so response shapes are documented in [API_DOCUMENTATION.md](API_DOCUMENTATION.md) rather than enforced by types.
 
@@ -76,7 +76,7 @@ Known gaps:
 | BUG-004 | Mobile bottom buttons keep clear of the Netlify badge (`--badge-clearance`) | `fb4fc3b` |
 
 ## 10. Recommendations, in priority order
-1. Add Cloudinary on Render so uploads survive redeploys (BUG-003). Emails and payments stay in demo mode by the owner's choice (BUG-001, BUG-002).
+1. Add Cloudinary on Render so uploads survive redeploys (BUG-003). Add the Brevo and Razorpay test keys at the same time (BUG-001, BUG-002).
 2. Limit the database user to the `kinora` database (BUG-011).
 3. Decide on the server region (BUG-010).
 4. Add a GitHub Actions workflow that runs `npm run test:e2e` on every push.

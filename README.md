@@ -42,8 +42,8 @@
 - Profile with fitness goals and preferences (class types, time of day, max duration, level, weekly goal, email/SMS opt-in)
 - Browse classes as photo cards or a day-by-day schedule; search and filter by type, duration, time slot (morning/afternoon/evening), date, level, format and price
 - Book a class: the seat is held for 15 minutes while paying
-- Confirmation screen with **Add to calendar** (.ics)
-- View, reschedule (same trainer, at least 2 hours before) or cancel bookings (full refund up to 2 hours before)
+- Confirmation screen with **Add to calendar** (Google Calendar link, .ics file, or steps to add it by hand)
+- View, reschedule (another time slot of the same class, at least 2 hours before) or cancel bookings (full refund up to 2 hours before)
 - Dashboard: next class, weekly goal ring and streak, stats, classes waiting for a review, recommendations and booking history
 - Rate and review trainers after a completed class
 
@@ -108,8 +108,8 @@ All seeded accounts use the password `password123`.
 ### Tests and checks (in `server/`)
 | Command | What it does | Safe on production? |
 |---|---|---|
-| `npm run test:e2e` | 36 end-to-end flows: register, filters, book → pay → reschedule → cancel, reviews, roles | **No**, it creates users and bookings. Use a local or test database |
-| `npm run test:live` | 57 API checks that only read data or send requests that must be rejected | Yes. Set `API_URL=https://<api>/api` to test a deployed backend |
+| `npm run test:e2e` | 43 end-to-end flows: register, filters, book → pay → reschedule → cancel, reviews, roles | **No**, it creates users and bookings. Use a local or test database |
+| `npm run test:live` | 58 API checks that only read data or send requests that must be rejected | Yes. Set `API_URL=https://<api>/api` to test a deployed backend |
 | `npm run check:data` | Read-only database consistency checks (duplicates, seat counters, ratings, time slots) | Yes, it never writes |
 
 Results of the latest run are in [TESTING_REPORT.md](TESTING_REPORT.md).
@@ -146,7 +146,7 @@ client/src/
 | [DESIGN.md](DESIGN.md) | UI design system |
 
 ## Known limitations
-- **Emails and payments run in demo mode on the live site, by choice.** Emails are written to the server log instead of being sent, and checkout confirms a booking without charging (no money involved). Both are fully built: adding a Brevo API key and Razorpay test keys on Render switches them on, with no code changes.
+- **Emails and payments run in demo mode on the live site until their keys are added on Render.** Emails are written to the server log instead of being sent, and checkout confirms a booking without charging (no money involved). Both are fully built: adding a Brevo API key and Razorpay test keys on Render switches them on, with no code changes.
 - **Trainer uploads** are stored on Render's temporary disk unless Cloudinary is configured, so they disappear on redeploy. YouTube video links are not affected.
 - The free Render plan sleeps when idle, so the scheduled reminder job only runs while the service is awake.
 

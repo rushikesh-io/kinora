@@ -6,6 +6,25 @@ All notable changes to this project. Dates are in India time.
 
 **About AI assistance:** this project was built with an AI coding assistant (Claude, by Anthropic). Every entry below was written or changed with its help, at my direction. Commits made with that help end with a `Co-Authored-By: Claude` line, so `git log` shows exactly which ones.
 
+## [1.2.0] – 20 December 2026: reviewer feedback
+
+Changes made after the first review of the project.
+
+### Added
+- **Inline form validation** on login, sign-up, profile, change password, trainer profile, class creation and reviews. Messages appear under the field, are read out by screen readers, and focus moves to the first problem. API errors about one field (email already used, wrong password, time outside availability) also show under that field. (`client/src/utils/validate.js`, `client/src/hooks/useValidation.js`)
+- **Profile photo upload** for members and trainers: JPG, PNG or WebP up to 5 MB, stored on Cloudinary when its keys are set. Pasting a link still works. (`POST /users/me/avatar`, `client/src/components/AvatarPicker.jsx`)
+- **Add to calendar** now offers a Google Calendar link, the .ics file, and the details with steps to add the class by hand. (`client/src/components/AddToCalendar.jsx`)
+- **Repeat weekly** (up to 12 more weeks) and **Add another time** for trainers, so a class has several time slots. A clash in any week rejects the whole series.
+- 7 more E2E checks (43 now, was 36).
+
+### Changed
+- **Reschedule keeps the same class.** Members pick another time slot of the class they booked. Before, the list showed any class by the same trainer. The API enforces the same rule.
+- Demo seed data uses a weekly timetable for 4 weeks, so every class has more than one time slot.
+- Emails are no longer sent to demo addresses that cannot exist (`@kinora.demo`), because they would only bounce. Email header uses the current brand color.
+
+### Fixed
+- **BUG-012** Pop-ups opened inside the page content, so the header covered their top edge. They now open on top of the whole page.
+
 ## [1.1.0] – 13 December 2026: project audit
 
 A full audit (code, GitHub, Netlify, Render, MongoDB, testing, security), done read-only first. Fixes were applied only after I approved them. Details: [FINAL_PROJECT_AUDIT.md](FINAL_PROJECT_AUDIT.md), [BUG_REPORT.md](BUG_REPORT.md), [TESTING_REPORT.md](TESTING_REPORT.md).
