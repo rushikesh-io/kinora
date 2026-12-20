@@ -22,6 +22,9 @@ Changes made after the first review of the project.
 - Demo seed data uses a weekly timetable for 4 weeks, so every class has more than one time slot.
 - Emails are no longer sent to demo addresses that cannot exist (`@kinora.demo`), because they would only bounce. Email header uses the current brand color.
 
+### Production data changes (approved; nothing was changed or deleted)
+- Added 432 weekly sessions of the existing demo classes, up to 20 February 2027, through the normal trainer API. Before, the live schedule ended on 26 December and 27 of 40 classes had only one time slot. Two "Tabata Burn" sessions were not repeated because they overlap another class by the same trainer.
+
 ### Fixed
 - **BUG-012** Pop-ups opened inside the page content, so the header covered their top edge. They now open on top of the whole page.
 

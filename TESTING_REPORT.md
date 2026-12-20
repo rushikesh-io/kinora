@@ -14,6 +14,8 @@ Version 1.2.0: inline validation, photo upload, same-class reschedule, calendar 
 |---|---|---|
 | End-to-end flows (`npm run test:e2e`) | Local server, in-memory database | **43 / 43 passed** |
 | API checks (`npm run test:live`) | Local server | 57 / 58: the one failure is the check that the live frontend address is allowed, which the local settings don't include |
+| API checks (`npm run test:live`) | **Production** backend on Render | **58 / 58 passed** |
+| Data consistency (`npm run check:data`) | **Production** database on Atlas | **11 / 11 passed** (488 upcoming classes) |
 | Frontend production build | Local | Passed |
 | Browser checks | Local, 1024 px and 375 px | Passed, after fixing BUG-012 |
 
