@@ -8,9 +8,9 @@ Found during the project audit on 13 December 2026. Severity: **High** = a requi
 
 | ID | Title | Severity | Status |
 |---|---|---|---|
-| BUG-001 | Emails are logged, not sent, in production | High | Open: needs the owner's Brevo key on Render |
-| BUG-002 | Payments run in demo mode in production | High | Open: needs the owner's Razorpay test keys on Render |
-| BUG-003 | Trainer uploads are lost when Render restarts | Medium | Open: needs the owner's Cloudinary account |
+| BUG-001 | Emails are not delivered in production | High | Open: key added, but Brevo blocks the server's IP address. Owner must turn off IP blocking in Brevo |
+| BUG-002 | Payments ran in demo mode in production | High | Keys added 20 December; live orders work. Waiting for one completed test payment |
+| BUG-003 | Trainer uploads are lost when Render restarts | Medium | **Fixed**: Cloudinary connected 20 December, live upload verified |
 | BUG-004 | Netlify badge covers the mobile "Book" button | Medium | **Fixed and verified** |
 | BUG-005 | Mongoose deprecation warning on every booking | Low | **Fixed and verified** |
 | BUG-006 | "Afternoon" filter never shows any class | Low | **Fixed and verified** |
@@ -20,6 +20,12 @@ Found during the project audit on 13 December 2026. Severity: **High** = a requi
 | BUG-010 | Slow member dashboard (≈3.8 s) | Medium | Open: owner to decide on the server region |
 | BUG-011 | Database user has more permissions than needed | Low | Open: owner to decide |
 | BUG-012 | Header covered the top of pop-ups | Medium | **Fixed and verified** |
+| BUG-013 | Several cancels at once caused several refunds | High | **Fixed and verified** |
+| BUG-014 | Two reschedules at once left a seat taken | Medium | **Fixed and verified** |
+| BUG-015 | Payment confirmed twice at once sent emails twice | Low | **Fixed and verified** |
+| BUG-016 | Paying and closing the tab could lose the booking | High | **Fixed and verified** |
+| BUG-017 | A refunded payment could confirm a booking again | High | **Fixed and verified** |
+| BUG-018 | A refused refund could be shown as refunded | Medium | **Fixed and verified** |
 
 ---
 
@@ -174,6 +180,15 @@ Found during the project audit on 13 December 2026. Severity: **High** = a requi
 | **Root cause** | Pop-ups were rendered inside the page content. That area is animated, which traps anything "fixed" inside it. |
 | **Fix** | `Modal` is rendered on `<body>` with React's `createPortal`, so it covers the whole screen from any page. |
 | **Retest** | "New class" at 1024 × 768 and "Add to calendar" at 375 × 812: both fully visible, no sideways scrolling ✅ |
+
+### BUG-013 to BUG-018: payments and simultaneous requests
+| | |
+|---|---|
+| **File / component** | `server/src/services/bookingService.js`, `controllers/bookingController.js`, `controllers/paymentController.js`, `jobs/scheduler.js` |
+| **Root cause** | The code read a booking, checked its status, then saved the change. Two requests at the same moment could both pass the check. The app also only learned about a payment from the member's browser. |
+| **Fix** | Each status change is now a single database step that only succeeds once ("change to cancelled **if** still active"). The request that loses gets a clear 409 message. A job asks Razorpay about unfinished payments every 5 minutes. A payment can be used only once. A refund is marked done only when Razorpay accepts it. |
+| **Retest** | `npm run test:payments`: 27 / 27, run several times in a row because these bugs depend on timing ✅ |
+| **Limit** | The free Render plan sleeps when nobody uses the site, so a lost payment is picked up when it wakes, within 24 hours of the payment. |
 
 ## Security notes (by design, not bugs)
 - **Atlas network access is open to `0.0.0.0/0`.** Render's free plan has no fixed outgoing IP address, so the database can't be limited to one IP. It is still protected by the username and a strong password. Paid Render plans offer static IPs.

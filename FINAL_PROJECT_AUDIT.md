@@ -64,7 +64,8 @@ Full details: [TESTING_REPORT.md](TESTING_REPORT.md).
 | Test | Result |
 |---|---|
 | E2E flows (local) | 43 / 43 (20 December) |
-| Safe API checks (production) | 57 / 57 |
+| Payments, refunds and simultaneous requests (local) | 27 / 27 (21 December) |
+| Safe API checks (production) | 58 / 58 |
 | Data checks (production) | 11 / 11 |
 | Frontend build | Pass |
 | Production dependency audit | 0 vulnerabilities |
@@ -74,15 +75,14 @@ Full details: [BUG_REPORT.md](BUG_REPORT.md).
 
 | Status | Issues |
 |---|---|
-| Fixed and verified | BUG-004 Netlify badge covering mobile buttons, BUG-005 deprecation warning, BUG-006 no afternoon classes, BUG-007 seat counters, BUG-008 data-check status name |
-| Needs the owner's keys on Render | BUG-001 emails, BUG-002 payments |
-| Optional, needs an account (no code change) | BUG-003 uploads (Cloudinary) |
+| Fixed and verified | BUG-004 Netlify badge covering mobile buttons, BUG-005 deprecation warning, BUG-006 no afternoon classes, BUG-007 seat counters, BUG-008 data-check status name, BUG-003 uploads, BUG-012 pop-ups, BUG-013 to BUG-018 payments and double clicks |
+| Needs the owner | BUG-001 turn off IP blocking in Brevo, BUG-002 complete one test payment |
 | Needs the owner's decision | BUG-010 server region, BUG-011 database user role |
 | Accepted risk | BUG-009 dev-only test tool advisory |
 
 ## 6. Optional next steps
-Reviewer feedback (20 December 2026) asked for real emails and Razorpay test payments: add the Brevo and Razorpay test keys on Render (see BUG-001 and BUG-002). Also:
-1. **Cloudinary:** create a free account; add the three `CLOUDINARY_*` variables on Render.
+The Razorpay, Brevo and Cloudinary keys were added on Render on 20 December 2026.
+1. **Emails:** turn off IP blocking for API keys in Brevo (BUG-001).
 2. **Atlas:** change `kinora_app` to `readWrite` on `kinora` only.
 3. Decide whether to move the backend to Singapore.
 4. After each change, run `npm run test:live` with `API_URL` set to the backend (see [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)).

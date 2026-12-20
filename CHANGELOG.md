@@ -6,6 +6,25 @@ All notable changes to this project. Dates are in India time.
 
 **About AI assistance:** this project was built with an AI coding assistant (Claude, by Anthropic). Every entry below was written or changed with its help, at my direction. Commits made with that help end with a `Co-Authored-By: Claude` line, so `git log` shows exactly which ones.
 
+## [1.2.1] – 21 December 2026: payment and double-click safety
+
+Found while testing version 1.2.0 with simulated Razorpay and Brevo services.
+
+### Fixed
+- **BUG-013** Cancelling the same booking several times at once asked for several refunds and sent several emails. Now only the first request counts.
+- **BUG-014** Rescheduling twice at once could leave a seat taken that nobody booked.
+- **BUG-015** Confirming the same payment twice at once sent the emails twice.
+- **BUG-016** A member who paid and closed the tab too early could lose the booking. The server now asks Razorpay about unfinished payments every 5 minutes and confirms the booking, or refunds the money if the class is full.
+- **BUG-017** After a refund, sending the old payment confirmation again could bring the booking back for free.
+- **BUG-018** A refund that Razorpay refused could be shown as refunded in some cases.
+- Clicking Book several times at once makes one booking. Paying for one booking in two tabs refunds the second payment. Passwords must be text.
+
+### Added
+- `npm run test:payments` (`server/scripts/payments.mjs`): 27 checks of payments, refunds, emails and simultaneous requests. It uses its own in-memory database and simulated services, so no money or email is involved.
+
+### Configuration
+- Razorpay (Test Mode), Brevo and Cloudinary keys were added on Render by the owner on 20 December 2026.
+
 ## [1.2.0] – 20 December 2026: reviewer feedback
 
 Changes made after the first review of the project.

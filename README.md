@@ -109,6 +109,7 @@ All seeded accounts use the password `password123`.
 | Command | What it does | Safe on production? |
 |---|---|---|
 | `npm run test:e2e` | 43 end-to-end flows: register, filters, book → pay → reschedule → cancel, reviews, roles | **No**, it creates users and bookings. Use a local or test database |
+| `npm run test:payments` | 27 checks of payments, refunds, emails and simultaneous requests, with simulated Razorpay and Brevo | Runs only on its own in-memory database |
 | `npm run test:live` | 58 API checks that only read data or send requests that must be rejected | Yes. Set `API_URL=https://<api>/api` to test a deployed backend |
 | `npm run check:data` | Read-only database consistency checks (duplicates, seat counters, ratings, time slots) | Yes, it never writes |
 
@@ -146,8 +147,8 @@ client/src/
 | [DESIGN.md](DESIGN.md) | UI design system |
 
 ## Known limitations
-- **Emails and payments run in demo mode on the live site until their keys are added on Render.** Emails are written to the server log instead of being sent, and checkout confirms a booking without charging (no money involved). Both are fully built: adding a Brevo API key and Razorpay test keys on Render switches them on, with no code changes.
-- **Trainer uploads** are stored on Render's temporary disk unless Cloudinary is configured, so they disappear on redeploy. YouTube video links are not affected.
+- **Payments use Razorpay Test Mode**, so no real money moves. Without Razorpay, Brevo or Cloudinary keys the app still runs: payments confirm in demo mode, emails go to the server log, and uploads go to local disk.
+- **Demo accounts don't receive emails** because their addresses (`@kinora.demo`) don't exist. Register with a real address to see them.
 - The free Render plan sleeps when idle, so the scheduled reminder job only runs while the service is awake.
 
 ## AI assistance

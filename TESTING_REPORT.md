@@ -6,6 +6,21 @@ Rushikesh – Online Personalized Fitness Class Booking Platform (Kinora)
 - **Code tested:** `main` branch from commit `db388e7` onwards (the production backend was running `db388e7` during the live tests)
 - **Tested by:** the AI coding assistant (Claude), as part of the project audit. Every number below comes from a real run; nothing is estimated.
 
+## 00. Payment and double-click tests (21 December 2026)
+
+| Test | Where | Result |
+|---|---|---|
+| Payment, refund, email and simultaneous requests (`npm run test:payments`) | Local, in-memory database, simulated Razorpay and Brevo | **27 / 27 passed** (repeated 4 times) |
+| End-to-end flows | Local | **43 / 43 passed** |
+| API checks | Local | **58 / 58 passed** |
+| Pages on the live site: public, member and trainer | 375 px and 1013 px | All open, no sideways scrolling, no broken images |
+| Razorpay order and payment window, with the real test keys | Live | Works; a fake payment is rejected |
+| Photo upload to Cloudinary | Live | Works |
+| Real email | Live | **Failed**: Brevo blocks the server's IP address (BUG-001) |
+| A completed Razorpay test payment | Live | Not done yet |
+
+The first run of these tests failed 7 of 39 checks, which is how BUG-013, BUG-014 and BUG-015 were found.
+
 ## 0. Retest after reviewer feedback (20 December 2026)
 
 Version 1.2.0: inline validation, photo upload, same-class reschedule, calendar options, weekly classes.
@@ -173,9 +188,7 @@ A third check ("unknown role is rejected") was removed: it re-used an existing e
 During the audit, one real booking was made on production to test the full booking flow: the demo member booked "Boxing Conditioning" (₹199) using **demo payment** (no money involved). It was left in place.
 
 ## 9. Not tested
-- **Real emails:** the live site writes emails to the server log (BUG-001); the log lines confirm each email is triggered.
-- **Real Razorpay checkout:** the live site runs payments in demo mode (BUG-002). The demo flow is tested end to end; the Razorpay signature check is covered by code review only.
-- **Uploads surviving a redeploy:** Cloudinary is not configured (BUG-003).
+- **Real emails and a completed Razorpay payment on the live site:** see section 00 for the current state.
 - **SMS (Twilio):** not configured.
 - **Load testing:** not done; the free hosting plans aren't suited to it.
 - **Screen readers:** not tested with a real screen reader.
