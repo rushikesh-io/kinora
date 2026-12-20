@@ -55,6 +55,14 @@ export async function createBooking(req, res) {
     throw err;
   }
 
+  // Two clicks at the same moment can both get this far: the older booking wins, the other is dropped.
+  const first = await Booking.findOne({ user: req.user._id, fitnessClass: cls._id, status: { $in: ACTIVE_STATUSES } }).sort({ _id: 1 });
+  if (first && String(first._id) !== String(booking._id)) {
+    await booking.deleteOne();
+    await releaseSeat(cls._id);
+    return res.json({ booking: first, resumed: true });
+  }
+
   if (cls.price === 0) await confirmBooking(booking);
   res.status(201).json({ booking });
 }
@@ -118,7 +126,8 @@ export async function cancelMyBooking(req, res) {
   if (!ACTIVE_STATUSES.includes(booking.status)) throw new HttpError(400, 'This booking is not active');
   if (new Date(booking.fitnessClass.startTime) <= new Date()) throw new HttpError(400, 'The class has already started');
 
-  await cancelBooking(booking, { reason: req.body?.reason || 'Cancelled by user' });
+  const cancelled = await cancelBooking(booking, { reason: req.body?.reason || 'Cancelled by user' });
+  if (!cancelled) throw new HttpError(409, 'This booking is already cancelled');
   res.json({ booking });
 }
 
@@ -154,15 +163,21 @@ export async function rescheduleBooking(req, res) {
   if (!reserved) throw new HttpError(409, 'That time slot is full or no longer available');
 
   const fromClass = booking.fitnessClass;
+  // Only move it if it is still confirmed for the original slot; otherwise give the new seat back.
+  const moved = await Booking.findOneAndUpdate(
+    { _id: booking._id, status: 'confirmed', fitnessClass: fromClass._id },
+    { $set: { fitnessClass: target._id, reminderSent: false }, $push: { rescheduleHistory: { from: fromClass._id, to: target._id } } },
+    { returnDocument: 'after' }
+  );
+  if (!moved) {
+    await releaseSeat(target._id);
+    throw new HttpError(409, 'This booking was just changed. Refresh the page and try again.');
+  }
   await releaseSeat(fromClass._id);
-  booking.rescheduleHistory.push({ from: fromClass._id, to: target._id });
-  booking.fitnessClass = target._id;
-  booking.reminderSent = false;
-  await booking.save();
 
   notifyUser(req.user, templates.bookingRescheduled(req.user, fromClass, reserved));
-  await booking.populate(CLASS_POPULATE);
-  res.json({ booking });
+  await moved.populate(CLASS_POPULATE);
+  res.json({ booking: moved });
 }
 
 /** GET /api/bookings/:id/reschedule-options — other future time slots of the same class */

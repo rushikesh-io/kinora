@@ -3,7 +3,7 @@ import FitnessClass from '../models/FitnessClass.js';
 import Payment from '../models/Payment.js';
 import User from '../models/User.js';
 import { CHANGE_CUTOFF_HOURS } from '../config/constants.js';
-import { refund, gatewayEnabled } from './razorpay.js';
+import { refund } from './razorpay.js';
 import { notifyUser } from './notify.js';
 import { templates } from './emailTemplates.js';
 
@@ -28,19 +28,22 @@ export function releaseSeat(classId) {
 
 export const isBeforeCutoff = (cls) => new Date(cls.startTime).getTime() - Date.now() > CHANGE_CUTOFF_HOURS * 3600 * 1000;
 
-async function refundBookingPayment(booking) {
-  const payment = booking.payment && (await Payment.findById(booking.payment));
-  if (!payment || payment.status !== 'paid') return 'none';
+/**
+ * Refunds a paid payment once. The status change happens first, as a single database step, so two
+ * requests at the same moment can never both reach the payment gateway.
+ * Returns 'refunded', 'failed' (still marked paid, so it can be retried) or 'none' (nothing to refund).
+ */
+export async function refundPayment(paymentId) {
+  const payment = paymentId && (await Payment.findOneAndUpdate({ _id: paymentId, status: 'paid' }, { status: 'refunded' }, { returnDocument: 'after' }));
+  if (!payment) return 'none';
+  if (payment.provider !== 'razorpay') return 'refunded';
   try {
-    if (payment.provider === 'razorpay' && gatewayEnabled()) {
-      const result = await refund(payment.paymentId, payment.amount);
-      payment.refundId = result.id;
-    }
-    payment.status = 'refunded';
-    await payment.save();
+    const result = await refund(payment.paymentId, payment.amount);
+    await Payment.updateOne({ _id: payment._id }, { refundId: result.id });
     return 'refunded';
   } catch (err) {
     console.error('Refund failed:', err.message);
+    await Payment.updateOne({ _id: payment._id }, { status: 'paid' });
     return 'failed';
   }
 }
@@ -48,45 +51,94 @@ async function refundBookingPayment(booking) {
 /**
  * Cancels a booking, frees its seat, refunds when eligible and notifies the user.
  * `byTrainer` forces a full refund (the trainer cancelled the class).
+ * Returns false when the booking was already cancelled (e.g. a double click): nothing happens twice.
  */
 export async function cancelBooking(booking, { reason = 'Cancelled by user', byTrainer = false, notify = true } = {}) {
-  const cls = booking.fitnessClass?.startTime ? booking.fitnessClass : await FitnessClass.findById(booking.fitnessClass);
-  const wasConfirmed = booking.status === 'confirmed';
+  const cancelledAt = new Date();
+  // Only the request that flips the status continues. `before` is the booking as it was just before.
+  const before = await Booking.findOneAndUpdate(
+    { _id: booking._id, status: { $in: ACTIVE_STATUSES } },
+    { $set: { status: 'cancelled', cancelledAt, cancelReason: reason }, $unset: { holdExpiresAt: 1 } },
+    { returnDocument: 'before' }
+  );
+  if (!before) return false;
+  await releaseSeat(before.fitnessClass);
 
-  booking.status = 'cancelled';
-  booking.cancelledAt = new Date();
-  booking.cancelReason = reason;
-  booking.holdExpiresAt = undefined;
-
-  if (wasConfirmed && booking.amount > 0) {
-    booking.refundStatus = byTrainer || isBeforeCutoff(cls) ? await refundBookingPayment(booking) : 'not_eligible';
+  const cls = await FitnessClass.findById(before.fitnessClass);
+  const wasConfirmed = before.status === 'confirmed';
+  let refundStatus = before.refundStatus;
+  if (wasConfirmed && before.amount > 0) {
+    refundStatus = byTrainer || isBeforeCutoff(cls) ? await refundPayment(before.payment) : 'not_eligible';
+    await Booking.updateOne({ _id: before._id }, { refundStatus });
   }
-  await booking.save();
-  await releaseSeat(cls._id);
+  // keep the caller's copy in step, for the response
+  Object.assign(booking, { status: 'cancelled', cancelledAt, cancelReason: reason, refundStatus, holdExpiresAt: undefined });
 
   if (notify && (wasConfirmed || byTrainer)) {
-    const user = booking.user?.email ? booking.user : await User.findById(booking.user);
-    const message = byTrainer ? templates.classCancelledByTrainer(user, cls) : templates.bookingCancelled(user, cls, booking.refundStatus);
+    const user = await User.findById(before.user);
+    const message = byTrainer ? templates.classCancelledByTrainer(user, cls) : templates.bookingCancelled(user, cls, refundStatus);
     notifyUser(user, message);
   }
-  return booking;
+  return true;
 }
 
-/** Marks a booking confirmed and sends the confirmation (and receipt) notifications. */
-export async function confirmBooking(booking, payment = null) {
-  booking.status = 'confirmed';
-  booking.holdExpiresAt = undefined;
-  if (payment) booking.payment = payment._id;
-  await booking.save();
+/**
+ * Marks a booking confirmed and sends the confirmation (and receipt) notifications.
+ * Only works from the `from` status, in one database step, so confirming twice sends nothing twice.
+ * Returns false when the booking was not in that status any more.
+ */
+export async function confirmBooking(booking, payment = null, from = 'pending_payment') {
+  const confirmed = await Booking.findOneAndUpdate(
+    { _id: booking._id, status: from },
+    {
+      $set: { status: 'confirmed', ...(payment && { payment: payment._id }) },
+      $unset: { holdExpiresAt: 1, cancelReason: 1, cancelledAt: 1 },
+    },
+    { returnDocument: 'after' }
+  );
+  if (!confirmed) return false;
+  Object.assign(booking, { status: 'confirmed', payment: confirmed.payment, holdExpiresAt: undefined, cancelReason: undefined, cancelledAt: undefined });
 
-  const classId = booking.fitnessClass?._id || booking.fitnessClass;
-  const [user, cls] = await Promise.all([User.findById(booking.user), FitnessClass.findById(classId)]);
+  const [user, cls, trainer] = await Promise.all([
+    User.findById(confirmed.user),
+    FitnessClass.findById(confirmed.fitnessClass),
+    User.findById(confirmed.trainer),
+  ]);
   notifyUser(user, templates.bookingConfirmed(user, cls));
   if (payment) notifyUser({ ...user.toObject(), preferences: { notifyEmail: true } }, templates.paymentReceipt(user, cls, payment));
-
-  const trainer = await User.findById(booking.trainer);
   if (trainer) notifyUser(trainer, templates.newBookingForTrainer(trainer, user, cls));
-  return booking;
+  return true;
+}
+
+/** cancelReason of bookings whose 15-minute seat hold ran out. A late payment can still revive these. */
+export const HOLD_EXPIRED = 'Payment not completed in time';
+
+/**
+ * Money arrived for a booking: confirm it, or give the money back.
+ * Call it once per payment, after marking the payment paid. Returns 'confirmed', 'refunded' or 'failed'.
+ */
+export async function settlePayment(booking, payment) {
+  if (await confirmBooking(booking, payment)) return 'confirmed';
+
+  // The seat hold ran out while the member was paying: take a seat again if there is one.
+  const current = await Booking.findById(booking._id);
+  const canRevive =
+    current.status === 'cancelled' && current.cancelReason === HOLD_EXPIRED && !(await findActiveBooking(current.user, current.fitnessClass));
+  if (canRevive && (await reserveSeat(current.fitnessClass))) {
+    if (await confirmBooking(booking, payment, 'cancelled')) return 'confirmed';
+    await releaseSeat(current.fitnessClass);
+  }
+  // Class full, booking cancelled by the member, or already paid with another payment.
+  return refundPayment(payment._id);
+}
+
+/** Marks a payment as paid. Returns null when another request already did. */
+export function claimPayment(payment, paymentId) {
+  return Payment.findOneAndUpdate(
+    { _id: payment._id, status: { $in: ['created', 'failed'] } },
+    { status: 'paid', paymentId },
+    { returnDocument: 'after' }
+  );
 }
 
 /** Active = holds a seat. */

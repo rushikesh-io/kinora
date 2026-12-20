@@ -1,8 +1,8 @@
 import Booking from '../models/Booking.js';
 import Payment from '../models/Payment.js';
 import HttpError from '../utils/httpError.js';
-import { gatewayEnabled, createOrder as createRazorpayOrder, verifySignature, refund } from '../services/razorpay.js';
-import { confirmBooking, reserveSeat } from '../services/bookingService.js';
+import { gatewayEnabled, createOrder as createRazorpayOrder, verifySignature } from '../services/razorpay.js';
+import { claimPayment, settlePayment } from '../services/bookingService.js';
 
 /** GET /api/payments/config */
 export function paymentConfig(_req, res) {
@@ -58,35 +58,37 @@ export async function verifyPayment(req, res) {
   const payment = await Payment.findOne({ orderId, booking: booking._id });
   if (!payment) throw new HttpError(404, 'Payment order not found');
 
-  if (payment.status === 'paid' && booking.status === 'confirmed') return res.json({ booking, payment });
-
-  if (payment.provider === 'razorpay') {
-    const ok = verifySignature(orderId, req.body.razorpay_payment_id, req.body.razorpay_signature);
-    if (!ok) {
-      payment.status = 'failed';
-      await payment.save();
-      throw new HttpError(400, 'Payment verification failed');
-    }
-    payment.paymentId = req.body.razorpay_payment_id;
-  } else {
-    payment.paymentId = `demo_pay_${Date.now()}`;
-  }
-  payment.status = 'paid';
-  await payment.save();
-
-  // The seat hold may have expired while the user was paying: try to re-take a seat, otherwise refund.
-  if (booking.status === 'cancelled') {
-    const seat = await reserveSeat(booking.fitnessClass._id);
-    if (!seat) {
-      if (payment.provider === 'razorpay') await refund(payment.paymentId, payment.amount).catch(() => {});
-      payment.status = 'refunded';
-      await payment.save();
-      throw new HttpError(409, 'Sorry, the class filled up while you were paying. Your payment has been refunded.');
-    }
-    booking.cancelReason = undefined;
-    booking.cancelledAt = undefined;
+  const isRazorpay = payment.provider === 'razorpay';
+  if (isRazorpay && !verifySignature(orderId, req.body.razorpay_payment_id, req.body.razorpay_signature)) {
+    await Payment.updateOne({ _id: payment._id, status: 'created' }, { status: 'failed' });
+    throw new HttpError(400, 'Payment verification failed');
   }
 
-  await confirmBooking(booking, payment);
-  res.json({ booking, payment });
+  const paid = await claimPayment(payment, isRazorpay ? req.body.razorpay_payment_id : `demo_pay_${Date.now()}`);
+  if (!paid) return res.json(await alreadyHandled(booking, payment));
+
+  const result = await settlePayment(booking, paid);
+  if (result !== 'confirmed') {
+    throw new HttpError(
+      409,
+      result === 'refunded'
+        ? 'Sorry, the class filled up or this booking was cancelled while you were paying. Your payment has been refunded.'
+        : 'Sorry, this booking could not be completed and the refund did not go through yet. Please contact us with your payment id.'
+    );
+  }
+  res.json({ booking, payment: paid });
+}
+
+/** The same payment was sent before (double click, retry): report the outcome, change nothing. */
+async function alreadyHandled(booking, payment) {
+  for (let i = 0; i < 10; i += 1) {
+    const [b, p] = await Promise.all([Booking.findById(booking._id).populate('fitnessClass', 'title startTime price'), Payment.findById(payment._id)]);
+    if (p.status === 'refunded') throw new HttpError(409, 'This payment was already refunded. Please book again.');
+    if (String(b.payment) === String(p._id)) {
+      if (b.status === 'cancelled') throw new HttpError(409, 'This booking was cancelled. Please book again.');
+      return { booking: b, payment: p };
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300)); // the first request is still finishing
+  }
+  throw new HttpError(409, 'Your payment is being confirmed. Check My bookings in a few minutes.');
 }

@@ -19,7 +19,7 @@ export async function register(req, res) {
   const { name, email, password, role, phone } = req.body;
   if (!name || !email || !password) throw new HttpError(400, 'Name, email and password are required');
   if (!EMAIL_RE.test(email)) throw new HttpError(400, 'Please enter a valid email');
-  if (password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
+  if (typeof password !== 'string' || password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
   if (await User.exists({ email: email.toLowerCase() })) throw new HttpError(409, 'An account with this email already exists');
 
   const user = await User.create({
@@ -38,7 +38,7 @@ export async function login(req, res) {
   const { email, password } = req.body;
   if (!email || !password) throw new HttpError(400, 'Email and password are required');
   const user = await User.findOne({ email: String(email).toLowerCase() }).select('+password');
-  if (!user || !(await user.matchPassword(password))) throw new HttpError(401, 'Invalid email or password');
+  if (!user || !(await user.matchPassword(String(password)))) throw new HttpError(401, 'Invalid email or password');
   res.json(await authPayload(user));
 }
 
@@ -83,9 +83,9 @@ export async function uploadAvatar(req, res) {
 
 export async function changePassword(req, res) {
   const { currentPassword, newPassword } = req.body;
-  if (!newPassword || newPassword.length < 6) throw new HttpError(400, 'New password must be at least 6 characters');
+  if (typeof newPassword !== 'string' || newPassword.length < 6) throw new HttpError(400, 'New password must be at least 6 characters');
   const user = await User.findById(req.user._id).select('+password');
-  if (!(await user.matchPassword(currentPassword || ''))) throw new HttpError(400, 'Current password is incorrect');
+  if (!(await user.matchPassword(String(currentPassword || '')))) throw new HttpError(400, 'Current password is incorrect');
   user.password = newPassword;
   await user.save();
   res.json({ message: 'Password updated' });

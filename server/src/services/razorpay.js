@@ -12,18 +12,24 @@ function authHeader() {
 
 async function call(path, body) {
   const res = await fetch(`${API}${path}`, {
-    method: 'POST',
+    method: body ? 'POST' : 'GET',
     headers: { Authorization: authHeader(), 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body: body && JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new HttpError(502, data?.error?.description || 'Payment gateway error');
   return data;
 }
 
-/** Creates a Razorpay order. `amount` is in rupees. */
+/** Creates a Razorpay order. `amount` is in rupees. payment_capture: take the money as soon as it is approved. */
 export function createOrder(amount, receipt) {
-  return call('/orders', { amount: Math.round(amount * 100), currency: 'INR', receipt: String(receipt).slice(0, 40) });
+  return call('/orders', { amount: Math.round(amount * 100), currency: 'INR', receipt: String(receipt).slice(0, 40), payment_capture: 1 });
+}
+
+/** The completed payment of an order, asked directly from Razorpay. Undefined when nobody paid. */
+export async function findCapturedPayment(orderId) {
+  const { items = [] } = await call(`/orders/${orderId}/payments`);
+  return items.find((p) => p.status === 'captured');
 }
 
 /** Checks the signature Razorpay Checkout returns after a successful payment. */
