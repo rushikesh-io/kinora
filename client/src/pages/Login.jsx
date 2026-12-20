@@ -6,6 +6,8 @@ import { errMsg } from '../api/client';
 import { Dumbbell, User } from 'lucide-react';
 import { Field } from '../components/ui';
 import AuthShell from '../components/AuthShell';
+import useValidation from '../hooks/useValidation';
+import { validateLogin } from '../utils/validate';
 
 // Seeded demo accounts (server/src/utils/seedData.js) so reviewers can try both roles in one click.
 const DEMO_ACCOUNTS = [
@@ -20,6 +22,7 @@ export default function Login() {
   const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
+  const v = useValidation(form, validateLogin);
 
   const signIn = async (email, password) => {
     setLoading(true);
@@ -28,7 +31,8 @@ export default function Login() {
       toast.success(`Welcome back, ${user.name.split(' ')[0]}!`);
       navigate(location.state?.from || (user.role === 'trainer' ? '/trainer' : '/dashboard'), { replace: true });
     } catch (err) {
-      toast.error(errMsg(err));
+      if (err.response?.status === 401 && email === form.email) v.reject('password', errMsg(err));
+      else toast.error(errMsg(err));
     } finally {
       setLoading(false);
     }
@@ -36,17 +40,17 @@ export default function Login() {
 
   const submit = (e) => {
     e.preventDefault();
-    signIn(form.email, form.password);
+    if (v.check(e.currentTarget)) signIn(form.email, form.password);
   };
 
   return (
     <AuthShell title="Welcome back" subtitle="Log in to see your bookings and classes picked for you." photo="pilates">
-        <form onSubmit={submit} className="space-y-4">
-          <Field label="Email">
-            <input type="email" required autoComplete="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <form noValidate onSubmit={submit} className="space-y-4">
+          <Field label="Email" error={v.error('email')}>
+            <input type="email" {...v.bind('email')} autoComplete="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </Field>
-          <Field label="Password">
-            <input type="password" required autoComplete="current-password" className="input" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <Field label="Password" error={v.error('password')}>
+            <input type="password" {...v.bind('password')} autoComplete="current-password" className="input" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           </Field>
           <button className="btn-primary btn-lg w-full" disabled={loading}>
             {loading ? 'Logging in…' : 'Log in'}

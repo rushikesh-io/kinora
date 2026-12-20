@@ -3,7 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api, { errMsg } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { Avatar, Field, PageHeader } from '../components/ui';
+import { Field, PageHeader } from '../components/ui';
+import AvatarPicker from '../components/AvatarPicker';
+import useValidation from '../hooks/useValidation';
+import { validatePasswordChange, validateProfile } from '../utils/validate';
 import { CLASS_TYPES, GOALS, labelize, typeMeta } from '../utils/format';
 
 function ChipToggle({ options, value, onChange, render = labelize }) {
@@ -50,11 +53,14 @@ export default function Profile() {
   });
   const [saving, setSaving] = useState(false);
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
+  const v = useValidation(form, validateProfile);
+  const pv = useValidation(pw, validatePasswordChange);
 
   const setPref = (k, v) => setForm((f) => ({ ...f, preferences: { ...f.preferences, [k]: v } }));
 
   const save = async (e) => {
     e.preventDefault();
+    if (!v.check(e.currentTarget)) return;
     setSaving(true);
     try {
       await updateProfile({ ...form, preferences: { ...form.preferences, maxDuration: form.preferences.maxDuration || null } });
@@ -69,12 +75,15 @@ export default function Profile() {
 
   const changePassword = async (e) => {
     e.preventDefault();
+    if (!pv.check(e.currentTarget)) return;
     try {
       await api.put('/auth/me/password', pw);
       toast.success('Password updated');
       setPw({ currentPassword: '', newPassword: '' });
+      pv.reset();
     } catch (err) {
-      toast.error(errMsg(err));
+      if (/current password/i.test(errMsg(err))) pv.reject('currentPassword', errMsg(err));
+      else toast.error(errMsg(err));
     }
   };
 
@@ -85,23 +94,16 @@ export default function Profile() {
         subtitle={onboarding ? 'Tell us your goals so we can recommend the right classes.' : 'Manage your details, fitness goals and preferences.'}
       />
 
-      <form onSubmit={save} className="space-y-6">
+      <form noValidate onSubmit={save} className="space-y-6">
         <section className="card space-y-4 p-6">
           <h2 className="font-semibold">Account</h2>
-          <div className="flex items-center gap-4">
-            <Avatar src={form.avatar} name={form.name} size="h-16 w-16" />
-            <div className="flex-1">
-              <Field label="Photo URL (optional)">
-                <input className="input" placeholder="https://…" value={form.avatar} onChange={(e) => setForm({ ...form, avatar: e.target.value })} />
-              </Field>
-            </div>
-          </div>
+          <AvatarPicker value={form.avatar} name={form.name} onChange={(avatar) => setForm((f) => ({ ...f, avatar }))} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Full name">
-              <input required className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Field label="Full name" error={v.error('name')}>
+              <input {...v.bind('name')} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </Field>
-            <Field label="Phone" hint="Needed for SMS notifications.">
-              <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91…" />
+            <Field label="Phone" hint="Needed for SMS notifications." error={v.error('phone')}>
+              <input type="tel" {...v.bind('phone')} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91…" />
             </Field>
           </div>
           <Field label="Email">
@@ -181,14 +183,14 @@ export default function Profile() {
       </form>
 
       {!onboarding && (
-        <form onSubmit={changePassword} className="card mt-6 space-y-4 p-6">
+        <form noValidate onSubmit={changePassword} className="card mt-6 space-y-4 p-6">
           <h2 className="font-semibold">Change password</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Current password">
-              <input type="password" required className="input" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
+            <Field label="Current password" error={pv.error('currentPassword')}>
+              <input type="password" {...pv.bind('currentPassword')} className="input" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
             </Field>
-            <Field label="New password">
-              <input type="password" required minLength={6} className="input" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
+            <Field label="New password" hint="At least 6 characters." error={pv.error('newPassword')}>
+              <input type="password" {...pv.bind('newPassword')} className="input" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
             </Field>
           </div>
           <div className="flex justify-end">

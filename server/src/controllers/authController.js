@@ -2,6 +2,7 @@ import User from '../models/User.js';
 import TrainerProfile from '../models/TrainerProfile.js';
 import { signToken } from '../middleware/auth.js';
 import HttpError, { pick } from '../utils/httpError.js';
+import { storeFile } from '../services/media.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -63,6 +64,21 @@ export async function updateMe(req, res) {
   }
   await req.user.save();
   res.json({ user: req.user });
+}
+
+/** POST /api/users/me/avatar  multipart: file (JPG, PNG or WebP, up to 5 MB). Members and trainers. */
+export async function uploadAvatar(req, res) {
+  if (!req.file) throw new HttpError(400, 'Choose a photo to upload');
+  let url;
+  try {
+    url = await storeFile(req.file, req, { avatar: true });
+  } catch (err) {
+    console.error('Avatar upload failed:', err.message);
+    throw new HttpError(502, 'We could not save that photo. Please try another one.');
+  }
+  req.user.avatar = url;
+  await req.user.save();
+  res.status(201).json({ url, user: req.user });
 }
 
 export async function changePassword(req, res) {

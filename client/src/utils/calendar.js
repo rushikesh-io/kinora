@@ -1,7 +1,7 @@
 /**
- * "Add to calendar" without any third-party service: builds a standard .ics
- * file (RFC 5545) in the browser. Google Calendar, Apple Calendar and Outlook
- * all open it.
+ * "Add to calendar" without any API key: a Google Calendar link with the event
+ * filled in, or a standard .ics file (RFC 5545) built in the browser for Apple
+ * Calendar, Outlook and others.
  */
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -15,11 +15,12 @@ const icsDate = (d) => {
 /** Escapes text per RFC 5545 (backslash, semicolon, comma, newline). */
 const esc = (s = '') => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
-export function buildIcs(cls, { bookingId } = {}) {
-  const start = new Date(cls.startTime);
-  const end = new Date(start.getTime() + cls.duration * 60000);
-  const where = cls.mode === 'online' ? 'Online (link in your Kinora booking)' : cls.location || 'In person';
-  const description = [
+export const calendarPlace = (cls) => (cls.mode === 'online' ? 'Online (link in your Kinora booking)' : cls.location || 'In person');
+
+const endOf = (cls) => new Date(new Date(cls.startTime).getTime() + cls.duration * 60000);
+
+const describe = (cls) =>
+  [
     cls.trainer?.name ? `Trainer: ${cls.trainer.name}` : '',
     `${cls.duration} min · ${cls.level === 'all' ? 'All levels' : cls.level}`,
     'Free cancellation up to 2 hours before class.',
@@ -28,6 +29,19 @@ export function buildIcs(cls, { bookingId } = {}) {
     .filter(Boolean)
     .join('\n');
 
+/** Opens Google Calendar's "new event" page with everything filled in. */
+export function googleCalendarUrl(cls) {
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: cls.title,
+    dates: `${icsDate(cls.startTime)}/${icsDate(endOf(cls))}`,
+    details: describe(cls),
+    location: calendarPlace(cls),
+  });
+  return `https://calendar.google.com/calendar/render?${params}`;
+}
+
+export function buildIcs(cls, { bookingId } = {}) {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -37,11 +51,11 @@ export function buildIcs(cls, { bookingId } = {}) {
     'BEGIN:VEVENT',
     `UID:${bookingId || cls._id}@kinora`,
     `DTSTAMP:${icsDate(new Date())}`,
-    `DTSTART:${icsDate(start)}`,
-    `DTEND:${icsDate(end)}`,
+    `DTSTART:${icsDate(cls.startTime)}`,
+    `DTEND:${icsDate(endOf(cls))}`,
     `SUMMARY:${esc(cls.title)}`,
-    `DESCRIPTION:${esc(description)}`,
-    `LOCATION:${esc(where)}`,
+    `DESCRIPTION:${esc(describe(cls))}`,
+    `LOCATION:${esc(calendarPlace(cls))}`,
     'BEGIN:VALARM',
     'TRIGGER:-PT1H',
     'ACTION:DISPLAY',

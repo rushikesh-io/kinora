@@ -70,6 +70,7 @@ const malformed = await call('POST', '/auth/login', { raw: '{"email": ' }); t('E
 const member = await login('member@kinora.demo'); const other = await login('sneha@kinora.demo'); const trainer = await login('ananya@kinora.demo');
 t('Auth', 'demo member, second member and trainer can log in', member && other && trainer);
 const me = await call('GET', '/auth/me', { token: member }); t('Security', '/auth/me never returns the password', me.status === 200 && !JSON.stringify(me.data).includes('password'), me.status);
+t('Auth', 'photo upload without token -> 401', (await call('POST', '/users/me/avatar', { body: {} })).status === 401);
 t('Auth', 'no token -> 401', (await call('GET', '/bookings/me')).status === 401);
 t('Auth', 'garbage token -> 401', (await call('GET', '/bookings/me', { token: 'abc.def.ghi' })).status === 401);
 t('Roles', 'member cannot open trainer routes -> 403', (await call('GET', '/trainers/me/stats', { token: member })).status === 403);
@@ -85,7 +86,8 @@ const upcoming = myBookings.find((b) => b.status === 'confirmed');
 if (upcoming) {
   t('Security', "another member cannot read this booking", [403, 404].includes((await call('GET', `/bookings/${upcoming._id}`, { token: other })).status));
   t('Security', "another member cannot cancel this booking", [403, 404].includes((await call('PATCH', `/bookings/${upcoming._id}/cancel`, { token: other })).status));
-  const ro = await call('GET', `/bookings/${upcoming._id}/reschedule-options`, { token: member }); t('Bookings', 'reschedule options for own booking', ro.status === 200, ro.status);
+  const ro = await call('GET', `/bookings/${upcoming._id}/reschedule-options`, { token: member }); const slots = ro.data?.classes || [];
+  t('Bookings', 'reschedule options are other slots of the same class', ro.status === 200 && slots.every((c) => c.title === upcoming.fitnessClass.title && c.type === upcoming.fitnessClass.type), `${slots.length} slots`);
 }
 t('Validation', 'book without classId -> 400', (await call('POST', '/bookings', { token: member, body: {} })).status === 400);
 t('Validation', 'review without data -> 400', (await call('POST', '/reviews', { token: member, body: {} })).status === 400);

@@ -8,6 +8,8 @@ import * as bookings from '../controllers/bookingController.js';
 import * as payments from '../controllers/paymentController.js';
 import * as reviews from '../controllers/reviewController.js';
 import * as users from '../controllers/userController.js';
+import { IMAGE_EXTENSIONS } from '../services/media.js';
+import HttpError from '../utils/httpError.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -15,6 +17,15 @@ const upload = multer({
   fileFilter: (_req, file, cb) => {
     const ok = file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/');
     cb(ok ? null : new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'Only images and videos are allowed'), ok);
+  },
+});
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (IMAGE_EXTENSIONS[file.mimetype]) cb(null, true);
+    else cb(new HttpError(400, 'Use a JPG, PNG or WebP photo'));
   },
 });
 
@@ -32,6 +43,8 @@ router.post('/auth/login', auth.login);
 router.get('/auth/me', protect, auth.me);
 router.put('/auth/me', protect, auth.updateMe);
 router.put('/auth/me/password', protect, auth.changePassword);
+
+router.post('/users/me/avatar', protect, avatarUpload.single('file'), auth.uploadAvatar);
 
 // Member dashboard & recommendations
 router.get('/users/me/dashboard', ...memberOnly, users.dashboard);

@@ -7,10 +7,12 @@ export default function ReviewModal({ booking, onClose, onDone }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [saving, setSaving] = useState(false);
+  const [missing, setMissing] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!rating) return toast.error('Pick a star rating');
+    setMissing(!rating);
+    if (!rating) return;
     setSaving(true);
     try {
       await api.post('/reviews', { bookingId: booking._id, rating, comment });
@@ -32,7 +34,14 @@ export default function ReviewModal({ booking, onClose, onDone }) {
           <p className="text-sm text-ink-700">
             How was <b>{cls.title}</b> with <b>{cls.trainer?.name || 'your trainer'}</b>?
           </p>
-          <StarInput value={rating} onChange={setRating} />
+          <div>
+            <StarInput value={rating} onChange={setRating} />
+            {missing && !rating && (
+              <p role="alert" className="field-error">
+                Pick a star rating
+              </p>
+            )}
+          </div>
           <textarea
             className="input min-h-28"
             placeholder="What did you like? What could be better?"

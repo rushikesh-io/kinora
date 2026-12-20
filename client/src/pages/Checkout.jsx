@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Lock, Timer, Info, Check, CalendarPlus, ArrowRight } from 'lucide-react';
+import { Lock, Timer, Info, Check, ArrowRight } from 'lucide-react';
 import api, { errMsg } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { EmptyState, PageLoader, TypeBadge } from '../components/ui';
 import { dayLabel, formatDateTime, formatTime, money, typePhoto } from '../utils/format';
-import { downloadIcs } from '../utils/calendar';
+import AddToCalendar from '../components/AddToCalendar';
 
 function loadRazorpay() {
   return new Promise((resolve) => {
@@ -52,9 +52,7 @@ function Confirmed({ booking }) {
       </div>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <button className="btn-secondary btn-lg" onClick={() => downloadIcs(cls, { bookingId: booking._id })}>
-          <CalendarPlus className="h-4 w-4" /> Add to calendar
-        </button>
+        <AddToCalendar cls={cls} bookingId={booking._id} className="btn-secondary btn-lg" />
         <Link to="/bookings" className="btn-primary btn-lg">
           My bookings <ArrowRight className="h-4 w-4" />
         </Link>
@@ -92,7 +90,7 @@ export default function Checkout() {
   if (booking.status === 'confirmed') {
     return (
       <div className="mx-auto max-w-xl px-4 py-12">
-        <EmptyState icon="✅" title="This booking is already paid" action={<div className="flex flex-wrap justify-center gap-2"><button className="btn-secondary" onClick={() => downloadIcs(cls, { bookingId: booking._id })}><CalendarPlus className="h-4 w-4" /> Add to calendar</button><Link to="/bookings" className="btn-primary">View my bookings</Link></div>} />
+        <EmptyState icon="✅" title="This booking is already paid" action={<div className="flex flex-wrap justify-center gap-2"><AddToCalendar cls={cls} bookingId={booking._id} /><Link to="/bookings" className="btn-primary">View my bookings</Link></div>} />
       </div>
     );
   }

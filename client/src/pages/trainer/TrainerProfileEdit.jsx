@@ -4,6 +4,9 @@ import { Upload, X, Link as LinkIcon } from 'lucide-react';
 import api, { errMsg } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { Field, PageLoader, Spinner } from '../../components/ui';
+import AvatarPicker from '../../components/AvatarPicker';
+import useValidation from '../../hooks/useValidation';
+import { urlError, validateTrainerProfile } from '../../utils/validate';
 import { CLASS_TYPES, isYouTube, typeMeta, youTubeEmbed } from '../../utils/format';
 
 function ListEditor({ label, items, onChange, placeholder }) {
@@ -54,6 +57,8 @@ export default function TrainerProfileEdit() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [mediaUrl, setMediaUrl] = useState('');
+  const [mediaError, setMediaError] = useState('');
+  const v = useValidation({ ...account, experienceYears: form?.experienceYears }, validateTrainerProfile);
   const fileRef = useRef(null);
 
   useEffect(() => {
@@ -68,6 +73,7 @@ export default function TrainerProfileEdit() {
 
   const save = async (e) => {
     e.preventDefault();
+    if (!v.check(e.currentTarget)) return;
     setSaving(true);
     try {
       const fields = ['headline', 'bio', 'introMessage', 'qualifications', 'expertise', 'specializations', 'experienceYears', 'city', 'photos', 'videos'];
@@ -85,7 +91,12 @@ export default function TrainerProfileEdit() {
   const upload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 50 * 1024 * 1024) return toast.error('Files must be under 50 MB');
+    setMediaError('');
+    if (file.size > 50 * 1024 * 1024) {
+      e.target.value = '';
+      setMediaError('Files must be under 50 MB');
+      return;
+    }
     const body = new FormData();
     body.append('file', file);
     setUploading(true);
@@ -103,7 +114,9 @@ export default function TrainerProfileEdit() {
 
   const addUrl = () => {
     const url = mediaUrl.trim();
-    if (!/^https?:\/\//.test(url)) return toast.error('Enter a full URL starting with http');
+    const problem = urlError(url);
+    setMediaError(problem || '');
+    if (problem) return;
     const isVideo = isYouTube(url) || /\.(mp4|webm|mov)(\?|$)/i.test(url);
     setForm((f) => (isVideo ? { ...f, videos: [...f.videos, url] } : { ...f, photos: [...f.photos, url] }));
     setMediaUrl('');
@@ -112,17 +125,13 @@ export default function TrainerProfileEdit() {
   const removeMedia = (url) => setForm((f) => ({ ...f, photos: f.photos.filter((p) => p !== url), videos: f.videos.filter((v) => v !== url) }));
 
   return (
-    <form onSubmit={save} className="max-w-3xl space-y-6">
+    <form noValidate onSubmit={save} className="max-w-3xl space-y-6">
       <section className="card space-y-4 p-6">
         <h2 className="font-semibold">Basics</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Display name">
-            <input required className="input" value={account.name} onChange={(e) => setAccount({ ...account, name: e.target.value })} />
-          </Field>
-          <Field label="Profile photo URL">
-            <input className="input" placeholder="https://…" value={account.avatar} onChange={(e) => setAccount({ ...account, avatar: e.target.value })} />
-          </Field>
-        </div>
+        <AvatarPicker value={account.avatar} name={account.name} onChange={(avatar) => setAccount((a) => ({ ...a, avatar }))} />
+        <Field label="Display name" error={v.error('name')}>
+          <input {...v.bind('name')} className="input" value={account.name} onChange={(e) => setAccount({ ...account, name: e.target.value })} />
+        </Field>
         <Field label="Headline" hint="One line that appears under your name.">
           <input className="input" maxLength={120} value={form.headline || ''} onChange={set('headline')} placeholder="e.g. Certified yoga coach for beginners" />
         </Field>
@@ -130,11 +139,11 @@ export default function TrainerProfileEdit() {
           <Field label="City">
             <input className="input" value={form.city || ''} onChange={set('city')} />
           </Field>
-          <Field label="Years of experience">
-            <input type="number" min={0} max={60} className="input" value={form.experienceYears} onChange={set('experienceYears')} />
+          <Field label="Years of experience" error={v.error('experienceYears')}>
+            <input type="number" {...v.bind('experienceYears')} min={0} max={60} className="input" value={form.experienceYears} onChange={set('experienceYears')} />
           </Field>
-          <Field label="Phone">
-            <input className="input" value={account.phone} onChange={(e) => setAccount({ ...account, phone: e.target.value })} />
+          <Field label="Phone" error={v.error('phone')}>
+            <input type="tel" {...v.bind('phone')} className="input" value={account.phone} onChange={(e) => setAccount({ ...account, phone: e.target.value })} />
           </Field>
         </div>
         <Field label="Intro message" hint="A short, friendly hello shown at the top of your profile.">
@@ -182,12 +191,17 @@ export default function TrainerProfileEdit() {
         <div className="flex gap-2">
           <div className="relative flex-1">
             <LinkIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <input className="input pl-9" placeholder="Or paste an image / YouTube / video URL" value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} />
+            <input className="input pl-9" aria-label="Image or video link" aria-invalid={Boolean(mediaError)} placeholder="Or paste an image / YouTube / video URL" value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} />
           </div>
           <button type="button" className="btn-secondary" onClick={addUrl}>
             Add
           </button>
         </div>
+        {mediaError && (
+          <p role="alert" className="field-error">
+            {mediaError}
+          </p>
+        )}
         {form.photos.length + form.videos.length === 0 ? (
           <p className="text-sm text-muted">Profiles with photos and an intro video get more bookings.</p>
         ) : (

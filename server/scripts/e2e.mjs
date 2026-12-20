@@ -15,6 +15,15 @@ async function call(method, path, { token, body } = {}) {
   return { status: res.status, data };
 }
 
+/** Uploads a file as multipart form data. */
+async function uploadFile(path, token, bytes, type, name) {
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type }), name);
+  const res = await fetch(API + path, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+  return { status: res.status, data: await res.json().catch(() => null) };
+}
+const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
 const stamp = Date.now();
 
 // 7. Registration & login
@@ -37,6 +46,16 @@ const goalSet = await call('PUT', '/auth/me', { token: reg.data?.token, body: { 
 check('User management', 'Weekly goal can be changed', goalSet.data?.user?.preferences?.weeklyGoal === 5, goalSet.data?.user?.preferences?.weeklyGoal);
 const goalBad = await call('PUT', '/auth/me', { token: reg.data?.token, body: { preferences: { weeklyGoal: 40 } } });
 check('User management', 'Out-of-range weekly goal rejected', goalBad.status >= 400, goalBad.status);
+
+// Profile photo upload (any logged-in user)
+const av = await uploadFile('/users/me/avatar', reg.data?.token, PNG_1PX, 'image/png', 'me.png');
+const avMe = await call('GET', '/auth/me', { token: reg.data?.token });
+const avImg = av.data?.url ? await fetch(av.data.url) : { status: 0 };
+check('User management', 'Profile photo upload is saved and can be opened', av.status === 201 && avMe.data?.user?.avatar === av.data.url && avImg.status === 200, av.status);
+const avBad = await uploadFile('/users/me/avatar', reg.data?.token, '<script>1</script>', 'text/html', 'me.html');
+check('User management', 'Profile photo rejects files that are not images', avBad.status === 400, `${avBad.status} ${avBad.data?.message}`);
+const avBig = await uploadFile('/users/me/avatar', reg.data?.token, Buffer.alloc(6 * 1024 * 1024), 'image/png', 'big.png');
+check('User management', 'Profile photo over 5 MB rejected', avBig.status === 400, `${avBig.status} ${avBig.data?.message}`);
 
 // 1. Class scheduling & filters
 const all = await call('GET', '/classes');
@@ -78,10 +97,15 @@ check('Payment', 'Verify payment → booking confirmed (+ email)', ver.data?.boo
 const mine = await call('GET', '/bookings/me', { token: M });
 check('Booking management', 'View my bookings', mine.data?.bookings?.some((b) => b._id === booking?._id));
 const opts = await call('GET', `/bookings/${booking?._id}/reschedule-options`, { token: M });
-const opt = (opts.data?.options || opts.data?.classes || [])[0];
-check('Booking management', 'Reschedule options (same trainer/type)', opt, `${(opts.data?.options || opts.data?.classes || []).length} options`);
+const slots = opts.data?.classes || [];
+const opt = slots[0];
+const isSameClass = (c) => c.title === target.title && c.type === target.type && String(c.trainer?._id || c.trainer) === String(target.trainer?._id || target.trainer);
+check('Booking management', 'Reschedule offers only other time slots of the same class', slots.length > 0 && slots.every((c) => isSameClass(c) && c._id !== target._id), `${slots.length} slots of "${target.title}"`);
+const otherClass = all.data.classes.find((c) => !isSameClass(c));
+const rsOther = await call('PATCH', `/bookings/${booking?._id}/reschedule`, { token: M, body: { newClassId: otherClass?._id } });
+check('Booking management', 'Reschedule to a different class rejected', rsOther.status === 400, `${rsOther.status} ${rsOther.data?.message}`);
 const rs = opt ? await call('PATCH', `/bookings/${booking?._id}/reschedule`, { token: M, body: { newClassId: opt._id } }) : { status: 0 };
-check('Booking management', 'Reschedule booking', rs.status === 200, rs.status);
+check('Booking management', 'Reschedule moves the booking to the new time slot', rs.status === 200 && rs.data?.booking?.fitnessClass?._id === opt?._id, rs.status);
 const cid = rs.data?.booking?._id || booking?._id;
 const cn = await call('PATCH', `/bookings/${cid}/cancel`, { token: M, body: { reason: 'test' } });
 check('Booking management', 'Cancel booking → refund', cn.status === 200 && cn.data?.booking?.status === 'cancelled' && cn.data?.booking?.refundStatus === 'refunded', `${cn.data?.booking?.status} / ${cn.data?.booking?.refundStatus}`);
@@ -119,6 +143,21 @@ const tb = await call('GET', '/bookings/trainer', { token: T });
 check('Booking management', 'Trainer sees bookings for their classes', tb.status === 200, `${tb.data?.bookings?.length} bookings`);
 const st = await call('GET', '/trainers/me/stats', { token: T });
 check('Trainer side', 'Trainer stats (classes, students, earnings)', st.status === 200, JSON.stringify(st.data).slice(0, 90));
+// A weekly class: find a free evening well past the seeded timetable, then clean up
+const start = new Date(Date.now() + 60 * 24 * 3600e3);
+while (start.getUTCDay() === 0) start.setUTCDate(start.getUTCDate() + 1);
+start.setUTCHours(13, 30, 0, 0); // 7 pm in India, inside the seeded availability
+const weekly = { title: 'E2E Weekly Yoga', type: 'yoga', level: 'all', startTime: start.toISOString(), duration: 45, capacity: 5, price: 0, mode: 'online' };
+const wk = await call('POST', '/classes', { token: T, body: { ...weekly, repeatWeeks: 2 } });
+const gaps = (wk.data?.classes || []).map((c) => (new Date(c.startTime) - start) / 864e5);
+check('Trainer side', 'Weekly repeat publishes the class in each week', wk.status === 201 && gaps.join() === '0,7,14', `days ${gaps.join(', ')}`);
+const wkClash = await call('POST', '/classes', { token: T, body: { ...weekly, startTime: new Date(start.getTime() - 7 * 864e5).toISOString(), repeatWeeks: 1 } });
+const wkAfter = (await call('GET', '/classes/mine', { token: T })).data?.classes?.filter((c) => c.title === weekly.title).length;
+check('Trainer side', 'A clash in any week rejects the whole series', wkClash.status === 409 && wkAfter === 3, `${wkClash.status}, ${wkAfter} sessions kept`);
+const wkBad = await call('POST', '/classes', { token: T, body: { ...weekly, repeatWeeks: 99 } });
+check('Trainer side', 'Too many repeat weeks rejected', wkBad.status === 400, wkBad.status);
+for (const c of wk.data?.classes || []) await call('DELETE', `/classes/${c._id}`, { token: T });
+
 const recv = await call('GET', '/reviews/me/received', { token: T });
 const rr = (recv.data?.reviews || []).find((r) => !r.response?.text);
 if (rr) {

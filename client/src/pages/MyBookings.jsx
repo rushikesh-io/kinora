@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { CalendarClock, XCircle, CreditCard, Star, Video, MapPin, CalendarPlus, Check } from 'lucide-react';
+import { CalendarClock, XCircle, CreditCard, Star, Video, MapPin, Check } from 'lucide-react';
 import api, { errMsg } from '../api/client';
 import ReviewModal from '../components/ReviewModal';
 import { Avatar, EmptyState, Modal, PageHeader, PageLoader, Segmented, Spinner, StatusBadge, TypeBadge } from '../components/ui';
 import { formatDateTime, money, typePhoto } from '../utils/format';
-import { downloadIcs } from '../utils/calendar';
+import AddToCalendar from '../components/AddToCalendar';
 
 const CUTOFF_MS = 2 * 3600 * 1000;
 
@@ -32,7 +32,7 @@ function RescheduleModal({ booking, onClose, onDone }) {
     setSaving(true);
     try {
       await api.patch(`/bookings/${booking._id}/reschedule`, { newClassId: selected });
-      toast.success('Booking rescheduled. We sent you an email.');
+      toast.success('Booking moved to your new time.');
       onDone();
       onClose();
     } catch (err) {
@@ -43,18 +43,23 @@ function RescheduleModal({ booking, onClose, onDone }) {
   };
 
   return (
-    <Modal open={Boolean(booking)} onClose={onClose} title="Reschedule booking">
+    <Modal open={Boolean(booking)} onClose={onClose} title="Choose another time">
       {booking && (
         <>
-          <p className="mb-4 text-sm text-ink-700">
-            Pick another class with <b>{booking.fitnessClass.trainer?.name}</b>. Your payment carries over.
-          </p>
+          <div className="mb-4 rounded-2xl bg-canvas p-4 text-sm">
+            <p className="font-bold">{booking.fitnessClass.title}</p>
+            <p className="text-ink-700">with {booking.fitnessClass.trainer?.name}</p>
+            <p className="mt-1 text-muted">Now booked for {formatDateTime(booking.fitnessClass.startTime)}</p>
+          </div>
+          {options?.length > 0 && <p className="mb-3 text-sm text-ink-700">Pick a new time for this class. Your payment carries over.</p>}
           {!options ? (
             <div className="flex justify-center py-6">
               <Spinner />
             </div>
           ) : options.length === 0 ? (
-            <p className="rounded-lg bg-canvas p-4 text-sm text-ink-700">No other open classes from this trainer at the same price or lower right now.</p>
+            <p className="text-sm text-ink-700">
+              This class has no other open time slots right now. You can keep this booking, or cancel it and book a different class.
+            </p>
           ) : (
             <div className="max-h-72 space-y-2 overflow-y-auto">
               {options.map((c) => (
@@ -62,11 +67,11 @@ function RescheduleModal({ booking, onClose, onDone }) {
                   key={c._id}
                   className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition ${selected === c._id ? 'border-ink bg-coral-50' : 'border-line hover:border-line-strong'}`}
                 >
-                  <input type="radio" name="newClass" className="accent-ink" checked={selected === c._id} onChange={() => setSelected(c._id)} />
+                  <input type="radio" name="newSlot" className="accent-ink" checked={selected === c._id} onChange={() => setSelected(c._id)} />
                   <div className="flex-1">
-                    <p className="font-medium">{c.title}</p>
+                    <p className="font-medium">{formatDateTime(c.startTime)}</p>
                     <p className="text-muted">
-                      {formatDateTime(c.startTime)} · {c.duration} min · {c.capacity - c.bookedCount} seats left
+                      {c.duration} min · {c.capacity - c.bookedCount} {c.capacity - c.bookedCount === 1 ? 'seat' : 'seats'} left
                     </p>
                   </div>
                   <span className="text-ink-700">{money(c.price)}</span>
@@ -210,9 +215,7 @@ export default function MyBookings() {
                       </Link>
                     )}
                     {b.status === 'confirmed' && isFuture && (
-                      <button className="btn-secondary" onClick={() => downloadIcs(c, { bookingId: b._id })}>
-                        <CalendarPlus className="h-4 w-4" /> Add to calendar
-                      </button>
+                      <AddToCalendar cls={c} bookingId={b._id} />
                     )}
                     {b.status === 'confirmed' && isFuture && beforeCutoff && (
                       <button className="btn-secondary" onClick={() => setRescheduling(b)}>

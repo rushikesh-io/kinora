@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { cloneElement, useEffect, useId } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Star,
   X,
@@ -89,7 +90,8 @@ export function Modal({ open, onClose, title, children, wide = false }) {
   }, [open, onClose]);
 
   if (!open) return null;
-  return (
+  // Rendered on <body>: inside an animated page section it would be trapped under the header.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
         role="dialog"
@@ -107,7 +109,8 @@ export function Modal({ open, onClose, title, children, wide = false }) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -213,13 +216,22 @@ export function PageHeader({ eyebrow, title, subtitle, action }) {
   );
 }
 
-export function Field({ label, children, hint }) {
+/** Label + control. With `error`, the message replaces the hint and is linked to the control for screen readers. */
+export function Field({ label, children, hint, error }) {
+  const errorId = useId();
   return (
-    <label className="block">
-      <span className="label">{label}</span>
-      {children}
-      {hint && <span className="mt-1.5 block text-xs text-muted">{hint}</span>}
-    </label>
+    <div>
+      <label className="block">
+        <span className="label">{label}</span>
+        {error ? cloneElement(children, { 'aria-invalid': true, 'aria-describedby': errorId }) : children}
+        {hint && !error && <span className="mt-1.5 block text-xs text-muted">{hint}</span>}
+      </label>
+      {error && (
+        <p id={errorId} role="alert" className="field-error">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

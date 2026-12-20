@@ -26,11 +26,15 @@ function sender() {
 function layout(title, body) {
   return `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,sans-serif;color:#18181b">
   <div style="max-width:560px;margin:24px auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e4e4e7">
-    <div style="background:#059669;color:#fff;padding:18px 24px;font-size:20px;font-weight:bold">Kinora</div>
+    <div style="background:#183024;color:#fff;padding:18px 24px;font-size:20px;font-weight:bold">Kinora</div>
     <div style="padding:24px"><h2 style="margin:0 0 12px;font-size:18px">${title}</h2>${body}</div>
     <div style="padding:14px 24px;font-size:12px;color:#71717a;border-top:1px solid #e4e4e7">You are receiving this because you have an account on Kinora. Manage notifications in your profile.</div>
   </div></body></html>`;
 }
+
+// Addresses that cannot exist (the seeded demo accounts and test users). Sending to them
+// would only bounce and hurt the sender's reputation, so they are logged instead.
+const UNDELIVERABLE = /\.(demo|test|example|invalid|local)$/i;
 
 /**
  * Sends an email via Brevo's HTTP API, SMTP, or (when neither is configured) logs it.
@@ -38,6 +42,10 @@ function layout(title, body) {
  */
 export async function sendEmail({ to, subject, html }) {
   try {
+    if (UNDELIVERABLE.test(to)) {
+      console.log(`[email skipped: demo address] subject="${subject}"`);
+      return;
+    }
     const from = sender();
     const fullHtml = layout(subject, html);
     if (process.env.BREVO_API_KEY) {

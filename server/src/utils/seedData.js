@@ -158,30 +158,46 @@ export async function seedDatabase({ log = console.log } = {}) {
   const SLOT_HOURS = [6, 7, 8, 12, 13, 17, 18, 19];
   trainerUsers.forEach((trainer, i) => {
     const profile = profiles[i];
-    for (let offset = -10; offset <= 14; offset += 1) {
+    // Each trainer has a fixed weekly timetable, repeated every week. That gives every class
+    // several time slots, which is what a member picks from when rescheduling.
+    const timetable = [1, 2, 3, 4, 5, 6].map(() => {
+      const first = pickOne(SLOT_HOURS);
+      const later = SLOT_HOURS.filter((h) => Math.abs(h - first) >= 2); // never overlapping
+      const hours = rand() < 0.45 ? [first, pickOne(later)] : [first];
+      return hours.map((hour) => {
+        const type = pickOne(profile.specializations);
+        const duration = pickOne([30, 45, 60, 60]);
+        const mode = rand() < 0.6 ? 'online' : 'in_person';
+        return {
+          hour,
+          minute: pickOne([0, 0, 30]),
+          details: {
+            title: pickOne(TITLES[type]),
+            description: `A ${duration}-minute ${type} session with ${trainer.name.split(' ')[0]}. Bring water and a towel.`,
+            type,
+            level: pickOne(['beginner', 'intermediate', 'all', 'all']),
+            duration,
+            capacity: pickOne([8, 10, 12, 15, 20]),
+            price: pickOne([0, 199, 299, 349, 399, 499]),
+            mode,
+            location: mode === 'online' ? 'Live video link shared after booking' : `${profile.city} studio`,
+          },
+        };
+      });
+    });
+
+    for (let offset = -10; offset <= 28; offset += 1) {
       const day = tzParts(dateAtOffset(offset, 12)).weekday;
       if (day === 0) continue; // trainers rest on Sunday
       if (offset < 0 && rand() < 0.6) continue; // fewer past classes
-      const perDay = rand() < 0.45 ? 2 : 1;
-      const hours = [...SLOT_HOURS].sort(() => rand() - 0.5).slice(0, perDay);
-      for (const hour of hours) {
-        const type = pickOne(profile.specializations);
-        const duration = pickOne([30, 45, 60, 60]);
-        const startTime = dateAtOffset(offset, hour, pickOne([0, 0, 30]));
+      for (const { hour, minute, details } of timetable[day - 1]) {
+        const startTime = dateAtOffset(offset, hour, minute);
         if (offset === 0 && startTime < new Date()) continue;
         classDocs.push({
+          ...details,
           trainer: trainer._id,
           trainerProfile: profile._id,
-          title: pickOne(TITLES[type]),
-          description: `A ${duration}-minute ${type} session with ${trainer.name.split(' ')[0]}. Bring water and a towel.`,
-          type,
-          level: pickOne(['beginner', 'intermediate', 'all', 'all']),
           startTime,
-          duration,
-          capacity: pickOne([8, 10, 12, 15, 20]),
-          price: pickOne([0, 199, 299, 349, 399, 499]),
-          mode: rand() < 0.6 ? 'online' : 'in_person',
-          location: rand() < 0.6 ? 'Live video link shared after booking' : `${profile.city} studio`,
           status: startTime < new Date() ? 'completed' : 'scheduled',
         });
       }

@@ -122,6 +122,16 @@ export async function cancelMyBooking(req, res) {
   res.json({ booking });
 }
 
+/**
+ * Other sessions of the same class: same trainer, title and type. Rescheduling changes
+ * the time slot of what the member booked; it never swaps it for a different class.
+ */
+const sameClass = (booking) => ({
+  trainer: booking.trainer,
+  title: booking.fitnessClass.title,
+  type: booking.fitnessClass.type,
+});
+
 /** PATCH /api/bookings/:id/reschedule  body: { newClassId } */
 export async function rescheduleBooking(req, res) {
   const { booking, isOwner } = await loadOwnBooking(req);
@@ -129,16 +139,19 @@ export async function rescheduleBooking(req, res) {
   if (!isOwner) throw new HttpError(403, 'Only the member can reschedule this booking');
   if (booking.status !== 'confirmed') throw new HttpError(400, 'Only confirmed bookings can be rescheduled');
   if (!isBeforeCutoff(booking.fitnessClass)) throw new HttpError(400, 'Bookings can only be rescheduled at least 2 hours before class');
-  if (!newClassId || String(newClassId) === String(booking.fitnessClass._id)) throw new HttpError(400, 'Choose a different class');
+  if (!newClassId || String(newClassId) === String(booking.fitnessClass._id)) throw new HttpError(400, 'Choose a different time slot');
 
   const target = await FitnessClass.findById(newClassId);
-  if (!target) throw new HttpError(404, 'New class not found');
-  if (String(target.trainer) !== String(booking.trainer)) throw new HttpError(400, 'You can only reschedule to a class with the same trainer');
-  if (target.price > booking.amount) throw new HttpError(400, 'The new class costs more than you paid. Cancel and book it instead.');
-  if (await findActiveBooking(req.user._id, target._id)) throw new HttpError(409, 'You already have a booking for that class');
+  if (!target) throw new HttpError(404, 'That time slot was not found');
+  const same = sameClass(booking);
+  if (String(target.trainer) !== String(same.trainer) || target.title !== same.title || target.type !== same.type) {
+    throw new HttpError(400, 'You can only move to another time slot of the same class');
+  }
+  if (target.price > booking.amount) throw new HttpError(400, 'That time slot costs more than you paid. Cancel and book it instead.');
+  if (await findActiveBooking(req.user._id, target._id)) throw new HttpError(409, 'You already have a booking for that time slot');
 
   const reserved = await reserveSeat(target._id);
-  if (!reserved) throw new HttpError(409, 'That class is full or no longer available');
+  if (!reserved) throw new HttpError(409, 'That time slot is full or no longer available');
 
   const fromClass = booking.fitnessClass;
   await releaseSeat(fromClass._id);
@@ -152,14 +165,16 @@ export async function rescheduleBooking(req, res) {
   res.json({ booking });
 }
 
-/** GET /api/bookings/:id/reschedule-options — same-trainer future classes the booking can move to */
+/** GET /api/bookings/:id/reschedule-options — other future time slots of the same class */
 export async function rescheduleOptions(req, res) {
   const { booking } = await loadOwnBooking(req);
+  // leave out slots this member already holds
+  const held = await Booking.find({ user: booking.user, status: { $in: ACTIVE_STATUSES } }).distinct('fitnessClass');
   const classes = await FitnessClass.find({
-    trainer: booking.trainer,
+    ...sameClass(booking),
     status: 'scheduled',
     startTime: { $gt: new Date() },
-    _id: { $ne: booking.fitnessClass._id },
+    _id: { $nin: [booking.fitnessClass._id, ...held] },
     price: { $lte: booking.amount },
     $expr: { $lt: ['$bookedCount', '$capacity'] },
   })

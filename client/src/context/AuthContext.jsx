@@ -56,6 +56,14 @@ export function AuthProvider({ children }) {
         setUser(data.user);
         return data.user;
       },
+      /** Uploads a profile photo; it is saved on the account right away. */
+      async uploadAvatar(file) {
+        const body = new FormData();
+        body.append('file', file);
+        const { data } = await api.post('/users/me/avatar', body);
+        setUser(data.user);
+        return data.user;
+      },
       logout,
     }),
     [user, trainerProfileId, loading, applySession, logout]

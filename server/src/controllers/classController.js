@@ -91,21 +91,39 @@ async function assertNoOverlap(trainerId, start, duration, ignoreId) {
     startTime: { $lt: end, $gt: new Date(start.getTime() - 240 * 60000) },
   });
   const clash = others.find((c) => c.endTime > start);
-  if (clash) throw new HttpError(409, `This overlaps with your class "${clash.title}"`);
+  if (clash) {
+    const when = clash.startTime.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: TIMEZONE });
+    throw new HttpError(409, `This overlaps with your class "${clash.title}" on ${when}`);
+  }
 }
 
-/** POST /api/classes (trainer) */
+const MAX_REPEAT_WEEKS = 12;
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+
+/**
+ * POST /api/classes (trainer)
+ * Optional `repeatWeeks` (0–12) also publishes the class at the same time in each of the
+ * following weeks, so members have other time slots of the same class to reschedule to.
+ */
 export async function createClass(req, res) {
   const data = validateClassInput(req.body);
+  const repeatWeeks = Number(req.body.repeatWeeks || 0);
+  if (!Number.isInteger(repeatWeeks) || repeatWeeks < 0 || repeatWeeks > MAX_REPEAT_WEEKS) {
+    throw new HttpError(400, `Repeat must be between 0 and ${MAX_REPEAT_WEEKS} weeks`);
+  }
   const profile = await TrainerProfile.findOne({ user: req.user._id });
   if (!profile) throw new HttpError(400, 'Create your trainer profile first');
   if (!fitsAvailability(data.startTime, data.duration, profile.availability)) {
     throw new HttpError(400, 'This time is outside your availability. Update your availability or pick another time.');
   }
-  await assertNoOverlap(req.user._id, data.startTime, data.duration);
+  // check every week before saving any, so a clash never leaves half a series behind
+  const starts = Array.from({ length: repeatWeeks + 1 }, (_, week) => new Date(data.startTime.getTime() + week * WEEK_MS));
+  for (const start of starts) await assertNoOverlap(req.user._id, start, data.duration);
 
-  const cls = await FitnessClass.create({ ...data, trainer: req.user._id, trainerProfile: profile._id });
-  res.status(201).json({ class: cls });
+  const classes = await FitnessClass.insertMany(
+    starts.map((startTime) => ({ ...data, startTime, trainer: req.user._id, trainerProfile: profile._id }))
+  );
+  res.status(201).json({ class: classes[0], classes });
 }
 
 async function ownedClass(req) {

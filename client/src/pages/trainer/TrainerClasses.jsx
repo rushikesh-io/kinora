@@ -1,23 +1,40 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Pencil, Users, Ban } from 'lucide-react';
+import { Plus, Pencil, Users, Ban, CalendarPlus } from 'lucide-react';
 import api, { errMsg } from '../../api/client';
 import { Avatar, EmptyState, Field, Modal, PageLoader, Segmented, StatusBadge, TypeBadge } from '../../components/ui';
+import useValidation from '../../hooks/useValidation';
+import { validateClass } from '../../utils/validate';
 import { CLASS_TYPES, LEVELS, formatDateTime, labelize, money, toLocalInput, typeMeta } from '../../utils/format';
 
-const EMPTY = { title: '', description: '', type: 'yoga', level: 'all', startTime: '', duration: 60, capacity: 10, price: 299, mode: 'online', location: '' };
+const EMPTY = { title: '', description: '', type: 'yoga', level: 'all', startTime: '', duration: 60, capacity: 10, price: 299, mode: 'online', location: '', repeatWeeks: 0 };
+const REPEATS = [0, 1, 2, 3, 4, 6, 8, 12];
+
+/** Everything but the date, so a trainer can publish the same class at another time. */
+const copyDetails = ({ title, description, type, level, duration, capacity, price, mode, location }) => ({
+  title,
+  description: description || '',
+  type,
+  level,
+  duration,
+  capacity,
+  price,
+  mode,
+  location: location || '',
+});
 
 function ClassForm({ initial, onClose, onSaved }) {
   const editing = Boolean(initial?._id);
-  const [form, setForm] = useState(
-    editing ? { ...EMPTY, ...initial, startTime: toLocalInput(initial.startTime) } : EMPTY
-  );
+  const [form, setForm] = useState({ ...EMPTY, ...initial, startTime: initial?.startTime ? toLocalInput(initial.startTime) : '' });
+  const v = useValidation(form, (f) => validateClass(f, { bookedCount: editing ? initial.bookedCount : 0 }));
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const submit = async (e) => {
     e.preventDefault();
+    if (!v.check(e.currentTarget)) return;
     setSaving(true);
+    const repeatWeeks = Number(form.repeatWeeks);
     const payload = {
       title: form.title,
       description: form.description,
@@ -32,21 +49,23 @@ function ClassForm({ initial, onClose, onSaved }) {
     };
     try {
       if (editing) await api.put(`/classes/${initial._id}`, payload);
-      else await api.post('/classes', payload);
-      toast.success(editing ? 'Class updated' : 'Class published');
+      else await api.post('/classes', { ...payload, repeatWeeks });
+      if (editing) toast.success('Class updated');
+      else toast.success(repeatWeeks ? `${repeatWeeks + 1} weekly classes published` : 'Class published');
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(errMsg(err));
+      if (/availability|overlap|start time/i.test(errMsg(err))) v.reject('startTime', errMsg(err));
+      else toast.error(errMsg(err));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <Field label="Title">
-        <input required className="input" maxLength={120} value={form.title} onChange={set('title')} placeholder="e.g. Sunrise Vinyasa Flow" />
+    <form noValidate onSubmit={submit} className="space-y-4">
+      <Field label="Title" hint="Members can reschedule between classes that share the same title." error={v.error('title')}>
+        <input {...v.bind('title')} className="input" maxLength={120} value={form.title} onChange={set('title')} placeholder="e.g. Sunrise Vinyasa Flow" />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Type">
@@ -69,8 +88,8 @@ function ClassForm({ initial, onClose, onSaved }) {
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Start time" hint="Must fall inside your availability.">
-          <input required type="datetime-local" className="input" value={form.startTime} onChange={set('startTime')} min={toLocalInput(new Date())} />
+        <Field label="Start time" hint="Must fall inside your availability." error={v.error('startTime')}>
+          <input {...v.bind('startTime')} type="datetime-local" className="input" value={form.startTime} onChange={set('startTime')} min={toLocalInput(new Date())} />
         </Field>
         <Field label="Duration (minutes)">
           <select className="input" value={form.duration} onChange={set('duration')}>
@@ -82,12 +101,23 @@ function ClassForm({ initial, onClose, onSaved }) {
           </select>
         </Field>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Capacity">
-          <input required type="number" min={Math.max(1, initial?.bookedCount || 1)} max={200} className="input" value={form.capacity} onChange={set('capacity')} />
+      {!editing && (
+        <Field label="Repeat weekly" hint="Publishes the same class at this time every week, so members can pick another date.">
+          <select className="input" value={form.repeatWeeks} onChange={set('repeatWeeks')}>
+            {REPEATS.map((n) => (
+              <option key={n} value={n}>
+                {n === 0 ? 'Does not repeat' : `For ${n} more week${n === 1 ? '' : 's'}`}
+              </option>
+            ))}
+          </select>
         </Field>
-        <Field label="Price (₹)" hint={editing && initial.bookedCount > 0 ? 'Locked: people have booked.' : '0 for a free class.'}>
-          <input required type="number" min={0} className="input" value={form.price} onChange={set('price')} disabled={editing && initial.bookedCount > 0} />
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Capacity" error={v.error('capacity')}>
+          <input {...v.bind('capacity')} type="number" min={Math.max(1, initial?.bookedCount || 1)} max={200} className="input" value={form.capacity} onChange={set('capacity')} />
+        </Field>
+        <Field label="Price (₹)" hint={editing && initial.bookedCount > 0 ? 'Locked: people have booked.' : '0 for a free class.'} error={v.error('price')}>
+          <input {...v.bind('price')} type="number" min={0} className="input" value={form.price} onChange={set('price')} disabled={editing && initial.bookedCount > 0} />
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -97,8 +127,8 @@ function ClassForm({ initial, onClose, onSaved }) {
             <option value="in_person">In person</option>
           </select>
         </Field>
-        <Field label={form.mode === 'online' ? 'Meeting link' : 'Address'} hint="Shown to members after they book.">
-          <input className="input" value={form.location} onChange={set('location')} placeholder={form.mode === 'online' ? 'https://meet…' : 'Studio address'} />
+        <Field label={form.mode === 'online' ? 'Meeting link' : 'Address'} hint="Shown to members after they book." error={v.error('location')}>
+          <input {...v.bind('location')} className="input" value={form.location} onChange={set('location')} placeholder={form.mode === 'online' ? 'https://meet…' : 'Studio address'} />
         </Field>
       </div>
       <Field label="Description">
@@ -208,6 +238,9 @@ export default function TrainerClasses() {
                     <div className="flex justify-end gap-1">
                       <button className="btn-ghost px-2" title="Attendees" onClick={() => openAttendees(c)}>
                         <Users className="h-4 w-4" />
+                      </button>
+                      <button className="btn-ghost px-2" title="Add another time" aria-label={`Add another time for ${c.title}`} onClick={() => setEditing(copyDetails(c))}>
+                        <CalendarPlus className="h-4 w-4" />
                       </button>
                       {c.status === 'scheduled' && new Date(c.startTime) > new Date() && (
                         <>
